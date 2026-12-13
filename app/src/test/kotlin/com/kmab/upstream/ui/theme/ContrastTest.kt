@@ -36,17 +36,8 @@ class ContrastTest {
                 "bg" to tokens.bg,
                 "surface" to tokens.surface,
                 "surface2" to tokens.surface2,
-            ) + if (tokens.isDark) {
-                listOf(
-                    "RiverBgTop" to RiverBackgroundColors.DeepBgTop,
-                    "RiverBgBottom" to RiverBackgroundColors.DeepBgBottom,
-                )
-            } else {
-                listOf(
-                    "RiverBgTop" to RiverBackgroundColors.ShallowBgTop,
-                    "RiverBgBottom" to RiverBackgroundColors.ShallowBgBottom,
-                )
-            }
+                "ambientExtreme" to RiverBackgroundColors.ambientExtreme(tokens),
+            )
             for ((bgName, bg) in neutrals) {
                 assertContrast("$schemeName text on $bgName", tokens.text, bg, 4.5)
                 assertContrast("$schemeName muted on $bgName", tokens.muted, bg, 4.5)

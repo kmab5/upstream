@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,34 +42,19 @@ fun ReminderIcon(
         label = "reminderIconColor",
     )
 
-    val scale: Float
-    val haloAlpha: Float
-    if (breathing && !reduced) {
+    val scale: Float = if (breathing && !reduced) {
         val inf = rememberInfiniteTransition(label = "reminderIconBreath")
         val s by inf.animateFloat(
-            initialValue = 0.96f,
-            targetValue = 1.04f,
+            initialValue = 0.985f,
+            targetValue = 1.015f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "iconScale",
         )
-        val a by inf.animateFloat(
-            initialValue = 0.08f,
-            targetValue = 0.22f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "iconHalo",
-        )
-        scale = s
-        haloAlpha = a
-    } else {
-        scale = 1f
-        haloAlpha = 0f
-    }
+        s
+    } else 1f
 
     Box(
         modifier = modifier
@@ -79,11 +63,6 @@ fun ReminderIcon(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(
-                if (breathing && !reduced) {
-                    Modifier.border(width = 2.dp, color = resolved.copy(alpha = haloAlpha), shape = CircleShape)
-                } else Modifier
-            )
             .clip(CircleShape)
             .background(resolved.copy(alpha = t.reminderDiscAlpha)),
         contentAlignment = Alignment.Center,

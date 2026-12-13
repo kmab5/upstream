@@ -101,16 +101,47 @@ class ComponentsSemanticsTest {
                 )
             }
         }
-        rule.onNodeWithText("+1 glass").assertIsDisplayed()
-        rule.onNodeWithText("+2 glasses").assertIsDisplayed()
-        rule.onNodeWithText("Custom").assertIsDisplayed()
-        rule.onNodeWithText("3 glasses").assertIsDisplayed()
+        rule.onNodeWithText("+1").assertIsDisplayed()
+        rule.onNodeWithText("+2").assertIsDisplayed()
+        rule.onNodeWithText("3").assertIsDisplayed()
+        rule.onNodeWithText("glasses").assertIsDisplayed()
         rule.onNodeWithText("Log").assertIsDisplayed()
 
         rule.onNodeWithContentDescription("Increase custom amount").performClick()
-        rule.onNodeWithText("4 glasses").assertIsDisplayed()
+        rule.onNodeWithText("4").assertIsDisplayed()
         rule.onNodeWithText("Log").performClick()
         assertEquals(4.0, logged!!, 0.001)
+    }
+
+    @Test
+    fun measurable_card_supports_fractional_generic_units_without_hardcoding() {
+        var logged: Double? = null
+        rule.setContent {
+            UpstreamTheme(dark = false, reduceMotionPref = true) {
+                NeedsYouCard(
+                    occurrence = PreviewFixtures.pendingMeds.copy(id = "o-run"),
+                    reminder = PreviewFixtures.water.copy(id = "r-run", title = "Daily run"),
+                    variant = NeedsYouVariant.Measurable(
+                        metaText = "07:00 · 1 of 5 km today",
+                        todayTotal = 1.0,
+                        target = 5.0,
+                        unit = "km",
+                        step = 0.5,
+                        quickAnswers = listOf(1.0, 2.5),
+                        onAnswer = { logged = it },
+                    ),
+                )
+            }
+        }
+        rule.onNodeWithText("+1 km").assertIsDisplayed()
+        rule.onNodeWithText("+2.5 km").assertIsDisplayed()
+        rule.onNodeWithText("3").assertIsDisplayed()
+        rule.onNodeWithText("km").assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("Increase custom amount").performClick()
+        rule.onNodeWithText("3.5").assertIsDisplayed()
+        rule.onNodeWithText("Log").performClick()
+        assertEquals(3.5, logged!!, 0.001)
     }
 
     @Test

@@ -31,7 +31,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,12 +74,6 @@ fun RemindersScreen(
         }
     }
 
-    val scrollOffsetPx by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex * 180f + listState.firstVisibleItemScrollOffset.toFloat()
-        }
-    }
-
     val chips = listOf(
         RemindersFilter.ALL to "All",
         RemindersFilter.SCHEDULED to "Scheduled",
@@ -89,10 +82,7 @@ fun RemindersScreen(
         RemindersFilter.ATTENTION to if (state.attentionCount > 0) "Needs attention (${state.attentionCount})" else "Needs attention",
     )
 
-    RiverBackground(
-        scrollOffsetPx = scrollOffsetPx,
-        modifier = modifier.fillMaxSize(),
-    ) {
+    RiverBackground(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -102,7 +92,7 @@ fun RemindersScreen(
                         Text("Reminders", style = UpstreamTheme.type.m3.headlineMedium, color = t.text)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
+                        containerColor = t.bg,
                         titleContentColor = t.text,
                     ),
                 )
@@ -207,7 +197,6 @@ fun RemindersScreen(
                                         iconName = r.icon,
                                         color = r.color,
                                         size = 40.dp,
-                                        breathing = r.enabled && row.fromSource,
                                     )
                                     Column(
                                         modifier = Modifier.weight(1f),

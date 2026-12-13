@@ -92,26 +92,15 @@ fun StreamRow(
             withFrameNanos { nowNanos ->
                 if (lastNanos != 0L) {
                     val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    flowOffset = (flowOffset + dt * baseRate * (1f + 5f * currentStir)) % 24f
+                    flowOffset = (flowOffset + dt * baseRate * (1f + 1.2f * currentStir)) % 24f
                 }
                 lastNanos = nowNanos
             }
         }
     }
 
-    val haloAlpha: Float
-    val waveShiftPx: Float
-    if ((isUpcoming || fromSource) && !reduced) {
+    val waveShiftPx: Float = if (fromSource && !reduced) {
         val inf = rememberInfiniteTransition(label = "streamRowIdle")
-        val h by inf.animateFloat(
-            initialValue = 0.14f,
-            targetValue = 0.30f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "nodeHalo",
-        )
         val w by inf.animateFloat(
             initialValue = -1.5f,
             targetValue = 1.5f,
@@ -121,12 +110,8 @@ fun StreamRow(
             ),
             label = "sourceWaveBob",
         )
-        haloAlpha = h
-        waveShiftPx = with(density) { w.dp.toPx() }
-    } else {
-        haloAlpha = 0f
-        waveShiftPx = 0f
-    }
+        with(density) { w.dp.toPx() }
+    } else 0f
 
     Row(
         modifier = modifier
@@ -172,13 +157,6 @@ fun StreamRow(
 
             val radius = 5.dp.toPx()
             if (isUpcoming) {
-                if (!reduced) {
-                    drawCircle(
-                        color = nodeColor.copy(alpha = haloAlpha),
-                        radius = radius + 3.5.dp.toPx(),
-                        center = Offset(cx, cy),
-                    )
-                }
                 drawCircle(color = t.bg, radius = radius, center = Offset(cx, cy))
                 drawCircle(
                     color = nodeColor,

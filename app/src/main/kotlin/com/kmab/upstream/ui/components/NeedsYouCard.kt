@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -71,6 +72,7 @@ import com.kmab.upstream.ui.theme.UpstreamShape
 import com.kmab.upstream.ui.theme.UpstreamTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 sealed interface NeedsYouVariant {
     data class Active(
@@ -123,8 +125,8 @@ fun NeedsYouCard(
     val glowAlpha = if (isPending && !reduced) {
         val infinite = rememberInfiniteTransition(label = "cardBreath")
         val a by infinite.animateFloat(
-            initialValue = 0.28f,
-            targetValue = 0.72f,
+            initialValue = 0.35f,
+            targetValue = 0.65f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
@@ -259,7 +261,7 @@ fun NeedsYouCard(
         Surface(
             color = cardBg,
             shape = UpstreamShape.card,
-            border = BorderStroke(if (isPending) 1.2.dp else 1.dp, statusColor.copy(alpha = glowAlpha)),
+            border = BorderStroke(1.dp, statusColor.copy(alpha = glowAlpha)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -360,9 +362,13 @@ fun NeedsYouCard(
                                 mini = true,
                             )
                         }
+                        val unitStr = variant.unit.trim()
+                        val safeStep = variant.step.coerceAtLeast(0.01)
                         var customAmount by remember(occurrence.id) {
-                            val base = variant.quickAnswers.maxOrNull()?.plus(variant.step) ?: variant.step
-                            mutableStateOf(base.coerceAtLeast(variant.step))
+                            val base = variant.quickAnswers.maxOrNull()
+                                ?.let { roundToStep(it + safeStep, safeStep) }
+                                ?: safeStep
+                            mutableStateOf(base.coerceAtLeast(safeStep))
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,17 +376,21 @@ fun NeedsYouCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                variant.quickAnswers.take(2).forEachIndexed { idx, amt ->
-                                    val unitStr = formatUnit(amt, variant.unit)
-                                    val label = "+${formatCompactNum(amt)} $unitStr".trim()
+                                variant.quickAnswers.take(3).forEachIndexed { idx, amt ->
+                                    val label = if (unitStr.length in 1..3) {
+                                        "+${formatCompactNum(amt)} $unitStr"
+                                    } else {
+                                        "+${formatCompactNum(amt)}"
+                                    }
                                     if (idx == 0) {
                                         Button(
                                             onClick = { variant.onAnswer(amt) },
+                                            shape = UpstreamShape.field,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = t.buoy,
                                                 contentColor = t.onBuoy,
                                             ),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 48.dp),
@@ -395,11 +405,13 @@ fun NeedsYouCard(
                                     } else {
                                         FilledTonalButton(
                                             onClick = { variant.onAnswer(amt) },
+                                            shape = UpstreamShape.field,
                                             colors = ButtonDefaults.filledTonalButtonColors(
                                                 containerColor = t.surface2,
                                                 contentColor = t.text,
                                             ),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            border = BorderStroke(1.dp, t.line),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 48.dp),
@@ -416,7 +428,7 @@ fun NeedsYouCard(
                             }
 
                             Surface(
-                                color = t.surface2.copy(alpha = 0.65f),
+                                color = t.surface2.copy(alpha = 0.55f),
                                 shape = UpstreamShape.field,
                                 border = BorderStroke(1.dp, t.line),
                                 modifier = Modifier.fillMaxWidth(),
@@ -424,23 +436,36 @@ fun NeedsYouCard(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    val canDecrease = customAmount > variant.step
+                                    val canDecrease = customAmount > safeStep + 1e-6
                                     IconButton(
                                         onClick = {
-                                            customAmount = (customAmount - variant.step).coerceAtLeast(variant.step)
+                                            customAmount = roundToStep(
+                                                (customAmount - safeStep).coerceAtLeast(safeStep),
+                                                safeStep,
+                                            )
                                         },
                                         enabled = canDecrease,
                                         modifier = Modifier.size(48.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = UpstreamIcons.byName("remove"),
-                                            contentDescription = "Decrease custom amount",
-                                            tint = if (canDecrease) t.text else t.dim,
-                                        )
+                                        Surface(
+                                            color = t.surface,
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, t.line),
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = UpstreamIcons.byName("remove"),
+                                                    contentDescription = "Decrease custom amount",
+                                                    tint = if (canDecrease) t.text else t.dim,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
                                     }
 
                                     Column(
@@ -448,38 +473,52 @@ fun NeedsYouCard(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         Text(
-                                            text = "Custom",
-                                            style = UpstreamTheme.type.m3.labelSmall,
-                                            color = t.muted,
-                                        )
-                                        Text(
-                                            text = "${formatCompactNum(customAmount)} ${formatUnit(customAmount, variant.unit)}".trim(),
+                                            text = formatCompactNum(customAmount),
                                             style = UpstreamTheme.type.m3.titleMedium,
                                             color = t.text,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = unitStr.ifEmpty { "custom" },
+                                            style = UpstreamTheme.type.m3.labelSmall,
+                                            color = t.muted,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
 
                                     IconButton(
-                                        onClick = { customAmount += variant.step },
+                                        onClick = {
+                                            customAmount = roundToStep(customAmount + safeStep, safeStep)
+                                        },
                                         modifier = Modifier.size(48.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = UpstreamIcons.byName("add"),
-                                            contentDescription = "Increase custom amount",
-                                            tint = t.text,
-                                        )
+                                        Surface(
+                                            color = t.surface,
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, t.line),
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = UpstreamIcons.byName("add"),
+                                                    contentDescription = "Increase custom amount",
+                                                    tint = t.text,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
                                     }
 
                                     FilledTonalButton(
                                         onClick = { variant.onAnswer(customAmount) },
+                                        shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
                                             containerColor = t.current.copy(alpha = if (t.isDark) 0.22f else 0.14f),
                                             contentColor = t.current,
                                         ),
                                         contentPadding = PaddingValues(horizontal = 16.dp),
-                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        modifier = Modifier.heightIn(min = 44.dp),
                                     ) {
                                         Text("Log", style = UpstreamTheme.type.m3.labelLarge)
                                     }
@@ -616,19 +655,17 @@ fun NeedsYouCard(
     }
 }
 
-private fun formatCompactNum(v: Double): String =
-    if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+private fun roundToStep(value: Double, step: Double): Double {
+    val factor = 10_000.0
+    val rounded = (value * factor).roundToLong() / factor
+    return if (abs(rounded) < 1e-6) step else rounded
+}
 
-private fun formatUnit(amount: Double, unit: String): String {
-    val trimmed = unit.trim()
-    if (trimmed.isEmpty() || amount != 1.0) return trimmed
-    return when (trimmed.lowercase()) {
-        "glasses" -> if (trimmed[0].isUpperCase()) "Glass" else "glass"
-        "cups" -> if (trimmed[0].isUpperCase()) "Cup" else "cup"
-        "mins" -> if (trimmed[0].isUpperCase()) "Min" else "min"
-        "minutes" -> if (trimmed[0].isUpperCase()) "Minute" else "minute"
-        "liters" -> if (trimmed[0].isUpperCase()) "Liter" else "liter"
-        "steps" -> if (trimmed[0].isUpperCase()) "Step" else "step"
-        else -> trimmed
+private fun formatCompactNum(v: Double): String {
+    val rounded = (v * 10_000.0).roundToLong() / 10_000.0
+    return if (rounded % 1.0 == 0.0) {
+        rounded.toLong().toString()
+    } else {
+        rounded.toString().trimEnd('0').trimEnd('.')
     }
 }

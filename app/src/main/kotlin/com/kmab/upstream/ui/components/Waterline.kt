@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -74,7 +74,7 @@ fun Waterline(
             withFrameNanos { nowNanos ->
                 if (lastNanos != 0L) {
                     val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    val speed = ((2.0 * PI / 8.0) + currentStir * (2.0 * PI * 1.9)).toFloat()
+                    val speed = ((2.0 * PI / 11.0) + currentStir * (2.0 * PI * 0.28)).toFloat()
                     phase = (phase + dt * speed) % twoPi
                 }
                 lastNanos = nowNanos
@@ -100,7 +100,7 @@ fun Waterline(
 
     val activeStir by animateFloatAsState(
         targetValue = if (reduced) 0f else stir.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = if (reduced) 0 else 100),
+        animationSpec = tween(durationMillis = if (reduced) 0 else 240),
         label = "waterlineStir",
     )
 
@@ -111,7 +111,7 @@ fun Waterline(
     )
 
     val dotScale = if (reduced) 1f else breath
-    val waveAmpDp = if (reduced) 1.2f else 1.4f + 4.4f * activeStir
+    val waveAmpDp = if (reduced) 1.2f else 1.2f + 1.8f * activeStir
     val fontSizeSp = 44f - 14f * condenseProgress
     val lineHeightSp = 48f - 14f * condenseProgress
     val timeStyle: TextStyle = with(density) {
@@ -133,99 +133,92 @@ fun Waterline(
     }
 
     Surface(
-        color = if (condensed) t.bg.copy(alpha = 0.94f) else Color.Transparent,
+        color = if (condensed) t.bg else Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
-            .then(if (condensed) Modifier.shadow(4.dp) else Modifier)
-            .padding(horizontal = UpstreamSpace.gutter, vertical = if (condensed) 6.dp else 10.dp)
             .clearAndSetSemantics {
                 contentDescription = semanticText
             },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Text(
-                    text = nowText,
-                    style = timeStyle,
-                    color = t.buoy,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                if (tally.isNotBlank()) {
-                    Text(
-                        text = tally,
-                        style = UpstreamTheme.type.m3.labelMedium,
-                        color = t.muted,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(bottom = 4.dp),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Canvas(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(24.dp),
+                    .padding(horizontal = UpstreamSpace.gutter, vertical = if (condensed) 6.dp else 10.dp),
             ) {
-                val midY = size.height / 2f
-                val dotRadius = 5.dp.toPx() * dotScale
-                val startX = dotRadius + 4.dp.toPx()
-                val amp = waveAmpDp.dp.toPx()
-                val strokeW = 2.dp.toPx()
-                val wavelengths = 6f
-                val steps = 72
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = nowText,
+                        style = timeStyle,
+                        color = t.buoy,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    if (tally.isNotBlank()) {
+                        Text(
+                            text = tally,
+                            style = UpstreamTheme.type.m3.labelMedium,
+                            color = t.muted,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(bottom = 4.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp),
+                ) {
+                    val midY = size.height / 2f
+                    val dotRadius = 5.dp.toPx() * dotScale
+                    val startX = dotRadius + 4.dp.toPx()
+                    val amp = waveAmpDp.dp.toPx()
+                    val strokeW = 2.dp.toPx()
+                    val wavelengths = 6f
+                    val steps = 72
 
-                if (!reduced && activeStir > 0.05f) {
-                    val wakePath = Path()
-                    val wakeAmp = amp * 0.72f
-                    val wakePhase = phase - 0.85f
+                    val path = Path()
                     for (i in 0..steps) {
                         val frac = i / steps.toFloat()
                         val x = startX + frac * (size.width - startX)
-                        val y = midY + sin(frac * (wavelengths * 1.15f) * 2.0 * PI + wakePhase).toFloat() * wakeAmp
-                        if (i == 0) wakePath.moveTo(x, y) else wakePath.lineTo(x, y)
+                        val y = midY + sin(frac * wavelengths * 2.0 * PI + phase).toFloat() * amp
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
+
                     drawPath(
-                        path = wakePath,
-                        color = t.buoy.copy(alpha = 0.28f * activeStir),
-                        style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round),
+                        path = path,
+                        color = t.buoy,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
                     )
-                }
 
-                val path = Path()
-                for (i in 0..steps) {
-                    val frac = i / steps.toFloat()
-                    val x = startX + frac * (size.width - startX)
-                    val y = midY + sin(frac * wavelengths * 2.0 * PI + phase).toFloat() * amp
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-
-                drawPath(
-                    path = path,
-                    color = t.buoy,
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                )
-
-                val startY = midY + sin(phase.toDouble()).toFloat() * amp
-                val dotCenter = Offset(startX, startY)
-                if (!reduced) {
+                    val startY = midY + sin(phase.toDouble()).toFloat() * amp
+                    val dotCenter = Offset(startX, startY)
+                    if (!reduced) {
+                        drawCircle(
+                            color = t.buoy.copy(alpha = 0.22f),
+                            radius = dotRadius + 3.dp.toPx() * dotScale,
+                            center = dotCenter,
+                        )
+                    }
                     drawCircle(
-                        color = t.buoy.copy(alpha = 0.22f),
-                        radius = dotRadius + 3.dp.toPx() * dotScale,
+                        color = t.buoy,
+                        radius = dotRadius,
                         center = dotCenter,
                     )
                 }
-                drawCircle(
-                    color = t.buoy,
-                    radius = dotRadius,
-                    center = dotCenter,
+            }
+            if (condensed) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = t.line.copy(alpha = 0.55f),
                 )
             }
         }
