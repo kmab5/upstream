@@ -10,11 +10,6 @@ interface Clock {
     val zone: ZoneId
 }
 
-class SystemClock : Clock {
-    override fun now(): Instant = Instant.now()
-    override val zone: ZoneId get() = ZoneId.systemDefault()
-}
-
 class FakeClock(
     var instant: Instant = Instant.parse("2026-12-09T06:00:00Z"),
     override var zone: ZoneId = ZoneOffset.UTC,

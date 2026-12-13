@@ -294,7 +294,7 @@ object Ulid {
     private const val ENCODING = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
     private val random = SecureRandom()
 
-    fun next(timestampMs: Long = System.currentTimeMillis()): String {
+    fun next(timestampMs: Long): String {
         val chars = CharArray(26)
         var time = timestampMs
         for (i in 9 downTo 0) {
