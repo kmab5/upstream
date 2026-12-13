@@ -25,6 +25,8 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Test, lint, and assemble debug
         run: ./gradlew :engine:test :app:testDebugUnitTest lint assembleDebug
       - name: Retain test reports on failure
