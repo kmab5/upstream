@@ -223,7 +223,7 @@ private fun PlaceholderScreen(
             topBar = {
                 TopAppBar(
                     title = { Text(title, style = UpstreamTheme.type.m3.headlineMedium, color = t.text) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = t.bg),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
             },
         ) { padding ->

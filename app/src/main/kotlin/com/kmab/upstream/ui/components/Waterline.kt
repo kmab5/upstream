@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,23 +18,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +64,9 @@ fun Waterline(
     val reduced = LocalReducedMotion.current
     val density = LocalDensity.current
     val currentStir by rememberUpdatedState(stir.coerceIn(0f, 1f))
+    val ambientState = LocalAmbientGradient.current
+    val ambientViewport = LocalAmbientViewport.current
+    var myOrigin by remember { mutableStateOf(Offset.Zero) }
 
     var phase by remember(reduced) { mutableFloatStateOf(0f) }
     LaunchedEffect(reduced) {
@@ -132,19 +138,38 @@ fun Waterline(
         }
     }
 
-    Surface(
-        color = if (condensed) t.bg else Color.Transparent,
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { myOrigin = it.positionInRoot() }
             .clearAndSetSemantics {
                 contentDescription = semanticText
             },
     ) {
+        if (condensed) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clipToBounds(),
+            ) {
+                drawAmbientBackground(
+                    tokens = t,
+                    state = ambientState,
+                    viewportSize = ambientViewport.size,
+                    localOffset = myOrigin - ambientViewport.originInRoot,
+                )
+            }
+        }
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = UpstreamSpace.gutter, vertical = if (condensed) 6.dp else 10.dp),
+                    .padding(
+                        start = UpstreamSpace.gutter,
+                        end = UpstreamSpace.gutter,
+                        top = if (condensed) 8.dp else 10.dp,
+                        bottom = 14.dp,
+                    ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -218,7 +243,7 @@ fun Waterline(
             if (condensed) {
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = t.line.copy(alpha = 0.55f),
+                    color = t.line.copy(alpha = 0.35f),
                 )
             }
         }

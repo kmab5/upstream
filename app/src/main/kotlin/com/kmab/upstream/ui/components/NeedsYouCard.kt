@@ -217,6 +217,7 @@ fun NeedsYouCard(
                     }
                     TextButton(
                         onClick = variant.onEndEarly,
+                        shape = UpstreamShape.button,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text("End early", color = t.current)
@@ -323,6 +324,7 @@ fun NeedsYouCard(
                         ) {
                             Button(
                                 onClick = variant.onYes,
+                                shape = UpstreamShape.button,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = t.buoy,
                                     contentColor = t.onBuoy,
@@ -341,10 +343,12 @@ fun NeedsYouCard(
                             }
                             FilledTonalButton(
                                 onClick = variant.onNo,
+                                shape = UpstreamShape.button,
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = t.surface2,
                                     contentColor = t.text,
                                 ),
+                                border = BorderStroke(1.dp, t.line),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text(variant.noLabel, style = UpstreamTheme.type.m3.labelLarge)
@@ -530,10 +534,12 @@ fun NeedsYouCard(
                         Row(modifier = Modifier.fillMaxWidth()) {
                             FilledTonalButton(
                                 onClick = variant.onSendNow,
+                                shape = UpstreamShape.button,
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = t.surface2,
                                     contentColor = t.text,
                                 ),
+                                border = BorderStroke(1.dp, t.line),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("Send now", style = UpstreamTheme.type.m3.labelLarge)

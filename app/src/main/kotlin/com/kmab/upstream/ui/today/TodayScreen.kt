@@ -207,7 +207,7 @@ fun TodayScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = t.bg,
+                        containerColor = Color.Transparent,
                         titleContentColor = t.text,
                     ),
                 )
@@ -237,6 +237,7 @@ fun TodayScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = triggerNewReminder,
+                            shape = UpstreamShape.button,
                             colors = ButtonDefaults.buttonColors(containerColor = t.buoy, contentColor = t.onBuoy),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
@@ -368,8 +369,8 @@ fun TodayScreen(
                                 modifier = Modifier.padding(
                                     start = UpstreamSpace.gutter,
                                     end = UpstreamSpace.gutter,
-                                    top = 16.dp,
-                                    bottom = 6.dp,
+                                    top = 24.dp,
+                                    bottom = 12.dp,
                                 ),
                             )
                         }
@@ -425,8 +426,8 @@ fun TodayScreen(
                                     modifier = Modifier.padding(
                                         start = UpstreamSpace.gutter,
                                         end = UpstreamSpace.gutter,
-                                        top = 20.dp,
-                                        bottom = 6.dp,
+                                        top = 28.dp,
+                                        bottom = 12.dp,
                                     ),
                                 )
                             }
@@ -466,9 +467,10 @@ fun TodayScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .padding(top = 20.dp, bottom = 8.dp)
                                         .heightIn(min = 48.dp)
                                         .clickable { downstreamOpen = !downstreamOpen }
-                                        .padding(horizontal = UpstreamSpace.gutter, vertical = 12.dp),
+                                        .padding(horizontal = UpstreamSpace.gutter, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {

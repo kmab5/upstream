@@ -1,6 +1,9 @@
 package com.kmab.upstream.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -165,5 +168,22 @@ class ComponentsSemanticsTest {
         rule.onNodeWithContentDescription("Now, 10:24. 1 done.").assertIsDisplayed()
         rule.onNodeWithText("~13:24").assertIsDisplayed()
         rule.onNodeWithText("AI limit reset").assertIsDisplayed()
+    }
+
+    @Test
+    fun upstream_snackbar_dismisses_on_tap() {
+        rule.setContent {
+            UpstreamTheme(dark = true, reduceMotionPref = true) {
+                val hostState = remember { SnackbarHostState() }
+                LaunchedEffect(Unit) {
+                    hostState.showSnackbar("Taken · 10:24", actionLabel = "Undo")
+                }
+                UpstreamSnackbarHost(hostState = hostState)
+            }
+        }
+        rule.onNodeWithText("Taken · 10:24").assertIsDisplayed()
+        rule.onNodeWithText("Taken · 10:24").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Taken · 10:24").assertDoesNotExist()
     }
 }

@@ -101,7 +101,7 @@ fun SentenceSection(
         Text(word, style = UpstreamTheme.type.m3.titleMedium, color = t.text)
         content()
         if (addLabel != null && onAdd != null) {
-            TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = onAdd, shape = UpstreamShape.button, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(
                     imageVector = UpstreamIcons.byName("add"),
                     contentDescription = null,

@@ -15,13 +15,14 @@ object UpstreamSpace {
 object UpstreamShape {
     val chip = RoundedCornerShape(8.dp)
     val field = RoundedCornerShape(12.dp)
-    val card = RoundedCornerShape(18.dp)
-    val fab = RoundedCornerShape(18.dp)
-    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val button = RoundedCornerShape(12.dp)
+    val card = RoundedCornerShape(14.dp)
+    val fab = RoundedCornerShape(14.dp)
+    val sheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
     val m3 = Shapes(
         small = chip,
-        medium = card,
-        large = RoundedCornerShape(28.dp),
+        medium = field,
+        large = card,
     )
 }

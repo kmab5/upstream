@@ -24,6 +24,7 @@ import com.kmab.upstream.engine.Engine
 import com.kmab.upstream.engine.registry.Registry
 import com.kmab.upstream.engine.time.FakeClock
 import com.kmab.upstream.engine.time.LocalSchedule
+import com.kmab.upstream.ui.theme.UpstreamShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,7 +86,7 @@ object DebugHooks {
         onReset: () -> Unit,
     ) {
         if (!visible) return
-        ModalBottomSheet(onDismissRequest = onDismiss) {
+        ModalBottomSheet(onDismissRequest = onDismiss, shape = UpstreamShape.sheet) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -105,13 +106,13 @@ object DebugHooks {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = { onAdvanceMinutes(10L) }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = { onAdvanceMinutes(10L) }, shape = UpstreamShape.button, modifier = Modifier.weight(1f)) {
                         Text("+10 min")
                     }
-                    Button(onClick = { onAdvanceMinutes(60L) }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = { onAdvanceMinutes(60L) }, shape = UpstreamShape.button, modifier = Modifier.weight(1f)) {
                         Text("+1 h")
                     }
-                    Button(onClick = onNextEvent, modifier = Modifier.weight(1f)) {
+                    Button(onClick = onNextEvent, shape = UpstreamShape.button, modifier = Modifier.weight(1f)) {
                         Text("Next")
                     }
                 }
@@ -123,20 +124,23 @@ object DebugHooks {
                     FilterChip(
                         selected = themeOverride == null,
                         onClick = { onThemeOverride(null) },
+                        shape = UpstreamShape.chip,
                         label = { Text("System") },
                     )
                     FilterChip(
                         selected = themeOverride == ThemeMode.DARK,
                         onClick = { onThemeOverride(ThemeMode.DARK) },
+                        shape = UpstreamShape.chip,
                         label = { Text("Deep") },
                     )
                     FilterChip(
                         selected = themeOverride == ThemeMode.LIGHT,
                         onClick = { onThemeOverride(ThemeMode.LIGHT) },
+                        shape = UpstreamShape.chip,
                         label = { Text("Shallow") },
                     )
                 }
-                OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onReset, shape = UpstreamShape.button, modifier = Modifier.fillMaxWidth()) {
                     Text("Reset seeded day (10:24)")
                 }
                 Spacer(modifier = Modifier.height(12.dp))

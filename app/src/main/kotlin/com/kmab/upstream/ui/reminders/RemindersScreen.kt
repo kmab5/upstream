@@ -92,7 +92,7 @@ fun RemindersScreen(
                         Text("Reminders", style = UpstreamTheme.type.m3.headlineMedium, color = t.text)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = t.bg,
+                        containerColor = Color.Transparent,
                         titleContentColor = t.text,
                     ),
                 )
