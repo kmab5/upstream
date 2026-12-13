@@ -1,6 +1,7 @@
 package com.kmab.upstream.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -100,6 +103,35 @@ fun GaugeStaff(
     }
 
     if (mini) {
+        val sheenFrac: Float
+        val thresholdAlpha: Float
+        if (!reduced) {
+            val inf = rememberInfiniteTransition(label = "miniGaugeIdle")
+            val s by inf.animateFloat(
+                initialValue = -0.35f,
+                targetValue = 1.35f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 4_200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "gmSheen",
+            )
+            val th by inf.animateFloat(
+                initialValue = 0.55f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1_600, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "thresholdPulse",
+            )
+            sheenFrac = s
+            thresholdAlpha = if (crossed) th else 1f
+        } else {
+            sheenFrac = -1f
+            thresholdAlpha = 1f
+        }
+
         Box(
             modifier = modifier
                 .fillMaxWidth()
@@ -110,11 +142,26 @@ fun GaugeStaff(
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val fillW = size.width * animPct
-                drawRect(color = fillColor, size = size.copy(width = fillW))
+                if (fillW > 0f) {
+                    drawRect(color = fillColor, size = Size(fillW, size.height))
+                    if (!reduced) {
+                        val sheenW = (fillW * 0.45f).coerceAtLeast(18.dp.toPx())
+                        val sheenCenter = sheenFrac * fillW
+                        val sheenColor = if (t.isDark) Color.White.copy(alpha = 0.28f) else t.surface.copy(alpha = 0.36f)
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, sheenColor, Color.Transparent),
+                                startX = sheenCenter - sheenW / 2f,
+                                endX = sheenCenter + sheenW / 2f,
+                            ),
+                            size = Size(fillW, size.height),
+                        )
+                    }
+                }
                 thresholds.forEach { th ->
                     val x = (th / max.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f) * size.width
                     drawLine(
-                        color = t.buoy,
+                        color = t.buoy.copy(alpha = thresholdAlpha),
                         start = Offset(x, 0f),
                         end = Offset(x, size.height),
                         strokeWidth = 2.dp.toPx(),
@@ -125,16 +172,34 @@ fun GaugeStaff(
         return
     }
 
-    val infinite = rememberInfiniteTransition(label = "gaugeWave")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = UpstreamMotion.driftMs, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "gaugeDrift",
-    )
+    val phase: Float
+    val shimmerAlpha: Float
+    if (!reduced) {
+        val infinite = rememberInfiniteTransition(label = "gaugeWave")
+        val p by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = UpstreamMotion.driftMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "gaugeDrift",
+        )
+        val sh by infinite.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.34f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "surfaceShimmer",
+        )
+        phase = p
+        shimmerAlpha = sh
+    } else {
+        phase = 0f
+        shimmerAlpha = 0.18f
+    }
 
     val haptics = LocalHapticFeedback.current
     var dragThreshold by remember(thresholds) {
@@ -202,6 +267,19 @@ fun GaugeStaff(
                     close()
                 }
                 drawPath(waterPath, color = fillColor.copy(alpha = 0.85f))
+
+                if (!reduced) {
+                    val bandTop = (waterTop - 4.dp.toPx()).coerceAtLeast(0f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = shimmerAlpha), Color.Transparent),
+                            startY = bandTop,
+                            endY = (waterTop + 14.dp.toPx()).coerceAtMost(size.height),
+                        ),
+                        topLeft = Offset(0f, bandTop),
+                        size = Size(size.width, 18.dp.toPx()),
+                    )
+                }
 
                 for (v in 0..100 step 5) {
                     val y = size.height * (1f - v / 100f)

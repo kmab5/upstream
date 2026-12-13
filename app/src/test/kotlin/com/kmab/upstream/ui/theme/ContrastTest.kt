@@ -2,6 +2,7 @@ package com.kmab.upstream.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.kmab.upstream.engine.model.ReminderColor
+import com.kmab.upstream.ui.components.RiverBackgroundColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -31,7 +32,21 @@ class ContrastTest {
     @Test
     fun all_pairs_pass_wcag_in_deep_and_shallow() {
         for ((schemeName, tokens) in listOf("Deep" to DeepColors, "Shallow" to ShallowColors)) {
-            val neutrals = listOf("bg" to tokens.bg, "surface" to tokens.surface, "surface2" to tokens.surface2)
+            val neutrals = listOf(
+                "bg" to tokens.bg,
+                "surface" to tokens.surface,
+                "surface2" to tokens.surface2,
+            ) + if (tokens.isDark) {
+                listOf(
+                    "RiverBgTop" to RiverBackgroundColors.DeepBgTop,
+                    "RiverBgBottom" to RiverBackgroundColors.DeepBgBottom,
+                )
+            } else {
+                listOf(
+                    "RiverBgTop" to RiverBackgroundColors.ShallowBgTop,
+                    "RiverBgBottom" to RiverBackgroundColors.ShallowBgBottom,
+                )
+            }
             for ((bgName, bg) in neutrals) {
                 assertContrast("$schemeName text on $bgName", tokens.text, bg, 4.5)
                 assertContrast("$schemeName muted on $bgName", tokens.muted, bg, 4.5)

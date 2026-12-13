@@ -89,6 +89,7 @@ data class TodayUiState(
     val upstream: List<UpstreamItem> = emptyList(),
     val watching: List<WatchingItem> = emptyList(),
     val downstream: List<DownstreamItem> = emptyList(),
+    val use24Hour: Boolean = true,
 )
 
 data class TodaySnackMessage(
@@ -127,7 +128,7 @@ class TodayViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TodayUiState(),
+        initialValue = TodayUiState(use24Hour = use24Hour),
     )
 
     private fun buildState(
@@ -268,6 +269,7 @@ class TodayViewModel(
             upstream = upstreamItems,
             watching = watchingItems,
             downstream = downItems,
+            use24Hour = use24Hour,
         )
     }
 

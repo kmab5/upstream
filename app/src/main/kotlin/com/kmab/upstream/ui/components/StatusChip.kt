@@ -2,11 +2,13 @@ package com.kmab.upstream.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -65,27 +67,64 @@ fun StatusChip(
     val fg by animateColorAsState(meta.color, UpstreamMotion.quick(reduced), label = "chipFg")
     val bgAlpha = if (t.isDark) 0.16f else 0.12f
 
-    val bellAngle = if (status == OccurrenceStatus.PENDING && !reduced) {
-        val infinite = rememberInfiniteTransition(label = "bob")
-        val angle by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = UpstreamMotion.bobMs
-                    0f at 0 using FastOutSlowInEasing
-                    -10f at 160
-                    10f at 340
-                    -6f at 520
-                    0f at 720
-                    0f at UpstreamMotion.bobMs
-                },
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "bobAngle",
-        )
-        angle
-    } else 0f
+    val iconAngle: Float
+    val iconAlpha: Float
+    when {
+        status == OccurrenceStatus.PENDING && !reduced -> {
+            val infinite = rememberInfiniteTransition(label = "bob")
+            val angle by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = UpstreamMotion.bobMs
+                        0f at 0 using FastOutSlowInEasing
+                        -10f at 160
+                        10f at 340
+                        -6f at 520
+                        0f at 720
+                        0f at UpstreamMotion.bobMs
+                    },
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "bobAngle",
+            )
+            iconAngle = angle
+            iconAlpha = 1f
+        }
+        status == OccurrenceStatus.ACTIVE && !reduced -> {
+            val infinite = rememberInfiniteTransition(label = "activeSpin")
+            val angle by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 10_000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "spinSlow",
+            )
+            iconAngle = angle
+            iconAlpha = 1f
+        }
+        status == OccurrenceStatus.DEFERRED && !reduced -> {
+            val infinite = rememberInfiniteTransition(label = "deferredPulse")
+            val alpha by infinite.animateFloat(
+                initialValue = 0.72f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = UpstreamMotion.breathMs, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "heldAlpha",
+            )
+            iconAngle = 0f
+            iconAlpha = alpha
+        }
+        else -> {
+            iconAngle = 0f
+            iconAlpha = 1f
+        }
+    }
 
     Row(
         modifier = modifier
@@ -104,7 +143,10 @@ fun StatusChip(
             tint = fg,
             modifier = Modifier
                 .size(16.dp)
-                .graphicsLayer { rotationZ = bellAngle },
+                .graphicsLayer {
+                    rotationZ = iconAngle
+                    alpha = iconAlpha
+                },
         )
         Text(
             text = label,

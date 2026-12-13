@@ -93,6 +93,11 @@ object UpstreamIcons {
                 moveTo(5f, 12f); horizontalLineTo(19f)
             }
         }
+        "remove" -> icon(name) {
+            strokePath {
+                moveTo(5f, 12f); horizontalLineTo(19f)
+            }
+        }
         "check" -> icon(name) {
             strokePath {
                 moveTo(5f, 12.5f); lineTo(9.5f, 17f); lineTo(19f, 7.5f)

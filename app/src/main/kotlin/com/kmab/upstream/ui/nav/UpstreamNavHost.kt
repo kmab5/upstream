@@ -1,5 +1,6 @@
 package com.kmab.upstream.ui.nav
 
+import android.text.format.DateFormat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -17,8 +18,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -30,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import com.kmab.upstream.AppContainer
 import com.kmab.upstream.data.prefs.ThemeMode
 import com.kmab.upstream.debug.DebugHooks
+import com.kmab.upstream.ui.components.RiverBackground
 import com.kmab.upstream.ui.icons.UpstreamIcons
 import com.kmab.upstream.ui.reminders.RemindersScreen
 import com.kmab.upstream.ui.reminders.RemindersViewModel
@@ -50,7 +51,6 @@ import com.kmab.upstream.ui.theme.UpstreamTheme
 import com.kmab.upstream.ui.today.TodayScreen
 import com.kmab.upstream.ui.today.TodayViewModel
 import com.kmab.upstream.viewModelFactory
-import android.text.format.DateFormat
 import kotlinx.coroutines.launch
 
 private data class NavDest(
@@ -80,7 +80,6 @@ fun UpstreamAppShell(
     val context = LocalContext.current
     val use24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val scope = rememberCoroutineScope()
-    val infoSnack = remember { SnackbarHostState() }
     var debugSheetOpen by remember { mutableStateOf(false) }
 
     val todayVm: TodayViewModel = viewModel(
@@ -111,7 +110,6 @@ fun UpstreamAppShell(
 
     Scaffold(
         containerColor = t.bg,
-        snackbarHost = { SnackbarHost(infoSnack) },
         bottomBar = {
             NavigationBar(
                 containerColor = t.surface,
@@ -173,17 +171,11 @@ fun UpstreamAppShell(
                 TodayScreen(
                     viewModel = todayVm,
                     onOpenDebugClock = { debugSheetOpen = true },
-                    onNewReminderClick = {
-                        scope.launch { infoSnack.showSnackbar("Editor and templates arrive in M3") }
-                    },
                 )
             }
             composable("reminders") {
                 RemindersScreen(
                     viewModel = remindersVm,
-                    onNewReminderClick = {
-                        scope.launch { infoSnack.showSnackbar("Editor and templates arrive in M3") }
-                    },
                 )
             }
             composable("log") {
@@ -225,26 +217,28 @@ private fun PlaceholderScreen(
     subtitle: String,
 ) {
     val t = UpstreamTheme.tokens
-    Scaffold(
-        containerColor = t.bg,
-        topBar = {
-            TopAppBar(
-                title = { Text(title, style = UpstreamTheme.type.m3.headlineMedium, color = t.text) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = t.bg),
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(title, style = UpstreamTheme.type.m3.titleLarge, color = t.text)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(subtitle, style = UpstreamTheme.type.m3.bodyMedium, color = t.muted)
+    RiverBackground(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, style = UpstreamTheme.type.m3.headlineMedium, color = t.text) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                )
+            },
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(title, style = UpstreamTheme.type.m3.titleLarge, color = t.text)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(subtitle, style = UpstreamTheme.type.m3.bodyMedium, color = t.muted)
+            }
         }
     }
 }
