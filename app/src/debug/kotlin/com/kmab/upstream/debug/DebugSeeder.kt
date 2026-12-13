@@ -82,7 +82,7 @@ object DebugSeeder {
                     kind = "core.yesNo",
                     config = buildJsonObject { put("yesLabel", "Taken"); put("noLabel", "Skip") },
                     renotifyEvery = Duration.ofMinutes(10),
-                    timeout = Duration.ofMinutes(120),
+                    timeout = Duration.ofMinutes(180),
                 ),
                 createdAt = start,
                 updatedAt = start,
@@ -102,7 +102,7 @@ object DebugSeeder {
                     kind = "core.yesNo",
                     config = buildJsonObject { put("yesLabel", "Taken"); put("noLabel", "Skip") },
                     renotifyEvery = Duration.ofMinutes(10),
-                    timeout = Duration.ofMinutes(120),
+                    timeout = Duration.ofMinutes(180),
                 ),
                 createdAt = start,
                 updatedAt = start,
@@ -244,18 +244,20 @@ object DebugSeeder {
 
         val engine = Engine(registry, clock)
         engine.load(stateStore.loadEngineState())
-        val eff1 = engine.advanceTo(target)
-        stateStore.applyEffects(eff1, target)
+        val ansAt = start.plus(Duration.ofMinutes(132)) // 08:12
+        val eff1 = engine.advanceTo(ansAt)
+        stateStore.applyEffects(eff1, ansAt)
 
         // Answer the 08:00 Drink water occurrence with 2 glasses so Downstream has a settled row on launch
         val water8 = engine.state().occurrences.firstOrNull { it.reminderId == "r-water" }
         if (water8 != null) {
-            val ansAt = start.plus(Duration.ofMinutes(132)) // 08:12
             val res = engine.answer(water8.id, JsonPrimitive(2), ansAt)
             if (res is com.kmab.upstream.engine.registry.ParseResult.Ok) {
                 stateStore.applyEffects(res.value, ansAt)
             }
         }
+        val eff2 = engine.advanceTo(target)
+        stateStore.applyEffects(eff2, target)
         clock.set(target)
     }
 }

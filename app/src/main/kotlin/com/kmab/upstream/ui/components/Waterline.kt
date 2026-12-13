@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kmab.upstream.ui.theme.LocalReducedMotion
 import com.kmab.upstream.ui.theme.UpstreamMotion
@@ -123,13 +125,18 @@ fun Waterline(
                     style = timeStyle,
                     color = t.buoy,
                     maxLines = 1,
+                    softWrap = false,
                 )
+                Spacer(modifier = Modifier.width(12.dp))
                 if (tally.isNotBlank()) {
                     Text(
                         text = tally,
                         style = UpstreamTheme.type.m3.labelMedium,
                         color = t.muted,
-                        modifier = Modifier.padding(bottom = 4.dp),
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(bottom = 4.dp),
                     )
                 }
             }

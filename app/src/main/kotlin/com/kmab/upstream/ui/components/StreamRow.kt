@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,7 +86,11 @@ fun StreamRow(
             text = if (fromSource) "~$timeText" else timeText,
             style = UpstreamTheme.type.timeRow,
             color = if (isUpcoming) t.muted else t.text,
-            modifier = Modifier.width(UpstreamSpace.timeCol),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .widthIn(min = UpstreamSpace.timeCol)
+                .padding(end = 6.dp),
         )
 
         Canvas(
