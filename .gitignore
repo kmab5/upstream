@@ -3,3 +3,16 @@ plans/
 demo/
 explorer/
 .claude/
+.gradle/
+build/
+**/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+.idea/
+*.iml
+.superpowers/
+node_modules/
