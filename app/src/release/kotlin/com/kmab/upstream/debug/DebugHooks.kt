@@ -7,6 +7,7 @@ import com.kmab.upstream.data.repo.EngineStateStore
 import com.kmab.upstream.engine.registry.Registry
 import com.kmab.upstream.engine.time.Clock
 import com.kmab.upstream.runtime.AndroidSystemClock
+import com.kmab.upstream.runtime.EngineRunner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,10 +17,17 @@ object DebugHooks {
     val clock: Clock = AndroidSystemClock()
     val clockTick: StateFlow<Int> = MutableStateFlow(0).asStateFlow()
 
-    suspend fun seedIfEmpty(db: UpstreamDatabase, stateStore: EngineStateStore, registry: Registry) = Unit
-    suspend fun advanceByMinutes(minutes: Long, stateStore: EngineStateStore, registry: Registry) = Unit
-    suspend fun advanceToNextEvent(stateStore: EngineStateStore, registry: Registry) = Unit
-    suspend fun resetSeededDay(db: UpstreamDatabase, stateStore: EngineStateStore, registry: Registry) = Unit
+    fun bumpTick() = Unit
+    suspend fun setSimulated(
+        simulated: Boolean,
+        db: UpstreamDatabase,
+        stateStore: EngineStateStore,
+        registry: Registry,
+        runner: EngineRunner,
+    ) = Unit
+    suspend fun advanceByMinutes(minutes: Long, runner: EngineRunner) = Unit
+    suspend fun advanceToNextEvent(runner: EngineRunner, stateStore: EngineStateStore, registry: Registry) = Unit
+    suspend fun resetSeededDay(db: UpstreamDatabase, stateStore: EngineStateStore, registry: Registry, runner: EngineRunner) = Unit
 
     @Composable
     fun ClockSheet(
@@ -30,5 +38,6 @@ object DebugHooks {
         onAdvanceMinutes: (Long) -> Unit,
         onNextEvent: () -> Unit,
         onReset: () -> Unit,
+        onSwitchLiveMode: (Boolean) -> Unit,
     ) = Unit
 }
