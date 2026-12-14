@@ -367,4 +367,95 @@ class EngineTest {
         eng.advanceTo(d(8))
         assertEquals(d(14), eng.nextWake())
     }
+
+    @Test
+    fun `sendNow delivers deferred occurrence immediately and rejects non-deferred`() {
+        val (eng, _) = EngineTestSupport.engineWith(
+            listOf(
+                EngineTestSupport.rem(
+                    "q",
+                    listOf(SlotEntry("core.once", buildJsonObject { put("at", d(2, 0, 10).toEpochMilli()) })),
+                    constraints = listOf(EngineTestSupport.QUIET),
+                    response = EngineTestSupport.yesNo(timeoutMin = 120),
+                )
+            )
+        )
+        eng.advanceTo(d(2, 0, 10))
+        val occ = EngineTestSupport.occsOf(eng, "q")[0]
+        assertEquals(OccurrenceStatus.DEFERRED, occ.status)
+
+        val res = eng.sendNow(occ.id, d(2, 5, 10))
+        assertTrue(res.isOk)
+        val effs = (res as com.kmab.upstream.engine.registry.ParseResult.Ok).value
+        assertEquals(1, effs.filterIsInstance<Effect.Post>().size)
+        assertEquals(1, effs.filterIsInstance<Effect.Persist>().size)
+        val updated = EngineTestSupport.occsOf(eng, "q")[0]
+        assertEquals(OccurrenceStatus.PENDING, updated.status)
+        assertEquals(d(2, 5, 10), updated.deliveredAt)
+
+        assertFalse(eng.sendNow(occ.id, d(2, 6, 10)).isOk)
+    }
+
+    @Test
+    fun `endEarly asks active occurrence immediately and emits alertAgain update`() {
+        val (eng, _) = EngineTestSupport.engineWith(
+            listOf(
+                EngineTestSupport.rem(
+                    "w",
+                    listOf(EngineTestSupport.cal("18:00", duration = 45)),
+                    response = EngineTestSupport.yesNo(timeoutMin = 60),
+                )
+            )
+        )
+        eng.advanceTo(d(18, 10))
+        val occ = EngineTestSupport.occsOf(eng, "w")[0]
+        assertEquals(OccurrenceStatus.ACTIVE, occ.status)
+
+        val res = eng.endEarly(occ.id, d(18, 15))
+        assertTrue(res.isOk)
+        val effs = (res as com.kmab.upstream.engine.registry.ParseResult.Ok).value
+        val updates = effs.filterIsInstance<Effect.Update>()
+        assertEquals(1, updates.size)
+        assertTrue(updates[0].alertAgain)
+        assertEquals(1, effs.filterIsInstance<Effect.Persist>().size)
+
+        val updated = EngineTestSupport.occsOf(eng, "w")[0]
+        assertEquals(OccurrenceStatus.PENDING, updated.status)
+        assertEquals(d(18, 15), updated.askedAt)
+
+        assertFalse(eng.endEarly(occ.id, d(18, 16)).isOk)
+    }
+
+    @Test
+    fun `load persists initial cursors so reloaded engine fires at next trigger`() {
+        val r = EngineTestSupport.rem("c1", listOf(EngineTestSupport.cal("08:00")))
+        val (eng1, clock1) = EngineTestSupport.engineWith(listOf(r), now = d(6, 0))
+        val initEffects = eng1.advanceTo(clock1.now())
+        val persistedCursors = initEffects.filterIsInstance<Effect.Persist>().flatMap { it.cursors }
+        assertEquals(1, persistedCursors.size)
+        assertEquals(d(6, 0), persistedCursors[0].lastProcessedAt)
+
+        val clock2 = FakeClock(d(8, 0), EngineTestSupport.UTC)
+        val eng2 = Engine(coreRegistry(), clock2)
+        eng2.load(EngineState(reminders = listOf(r), cursors = persistedCursors))
+        val fireEffects = eng2.advanceTo(clock2.now())
+        assertEquals(1, fireEffects.filterIsInstance<Effect.Post>().size)
+        assertEquals(1, EngineTestSupport.occsOf(eng2, "c1").size)
+    }
+
+    @Test
+    fun `reloaded engine waking 10 minutes late still fires missed trigger`() {
+        val r = EngineTestSupport.rem("w", listOf(EngineTestSupport.cal("18:00", duration = 45)), response = EngineTestSupport.yesNo(timeoutMin = 60))
+        val (eng1, clock1) = EngineTestSupport.engineWith(listOf(r), now = d(6, 0))
+        val persistedCursors = eng1.advanceTo(clock1.now()).filterIsInstance<Effect.Persist>().flatMap { it.cursors }
+
+        val clock2 = FakeClock(d(18, 10), EngineTestSupport.UTC)
+        val eng2 = Engine(coreRegistry(), clock2)
+        eng2.load(EngineState(reminders = listOf(r), cursors = persistedCursors))
+        val effects = eng2.advanceTo(clock2.now())
+        assertEquals(1, effects.filterIsInstance<Effect.Post>().size)
+        val occ = EngineTestSupport.occsOf(eng2, "w").single()
+        assertEquals(OccurrenceStatus.ACTIVE, occ.status)
+        assertEquals(d(18, 0), occ.scheduledFor)
+    }
 }

@@ -68,7 +68,10 @@ class Engine(
                 reminders[r.id] = r.copy(brokenReason = null)
                 for (t in r.triggers) {
                     val key = triggerKey(t)
-                    cursors.putIfAbsent(r.id to key, engineNow)
+                    if (!cursors.containsKey(r.id to key)) {
+                        cursors[r.id to key] = engineNow
+                        dirtyCursors[r.id to key] = TriggerCursor(r.id, key, engineNow)
+                    }
                 }
             } else {
                 val reason = (validation as ParseResult.Error).message
@@ -296,6 +299,17 @@ class Engine(
                 }
             }
         }
+        for (rem in reminders.values) {
+            if (!rem.enabled && rem.brokenReason == null) {
+                for (t in rem.triggers) {
+                    val tk = triggerKey(t)
+                    val cur = cursors[rem.id to tk]
+                    if (cur == null || target.isAfter(cur)) {
+                        updateCursor(rem.id, tk, target)
+                    }
+                }
+            }
+        }
         if (target.isAfter(engineNow)) engineNow = target
         effects += flushPersist()
         return effects
@@ -347,6 +361,36 @@ class Engine(
         occurrences[idx] = updated
         dirtyOccurrences[updated.id] = updated
         return ParseResult.Ok(listOf(Effect.Cancel(updated.id)) + flushPersist())
+    }
+
+    fun sendNow(occurrenceId: String, now: Instant = clock.now()): ParseResult<List<Effect>> {
+        val idx = indexOfOccurrence(occurrenceId)
+        if (idx < 0) return ParseResult.Error(mapOf("occurrence" to "No such occurrence"))
+        val occ = occurrences[idx]
+        if (occ.status != OccurrenceStatus.DEFERRED) {
+            return ParseResult.Error(mapOf("occurrence" to "Occurrence is ${occ.status.name.lowercase()}"))
+        }
+        val rem = reminders[occ.reminderId]
+            ?: return ParseResult.Error(mapOf("reminder" to "Reminder not found"))
+        engineNow = now
+        val effects = mutableListOf<Effect>()
+        deliver(idx, rem, now, effects)
+        return ParseResult.Ok(effects + flushPersist())
+    }
+
+    fun endEarly(occurrenceId: String, now: Instant = clock.now()): ParseResult<List<Effect>> {
+        val idx = indexOfOccurrence(occurrenceId)
+        if (idx < 0) return ParseResult.Error(mapOf("occurrence" to "No such occurrence"))
+        val occ = occurrences[idx]
+        if (occ.status != OccurrenceStatus.ACTIVE) {
+            return ParseResult.Error(mapOf("occurrence" to "Occurrence is ${occ.status.name.lowercase()}"))
+        }
+        val rem = reminders[occ.reminderId]
+            ?: return ParseResult.Error(mapOf("reminder" to "Reminder not found"))
+        engineNow = now
+        val effects = mutableListOf<Effect>()
+        ask(idx, rem, withNotification = true, effects = effects)
+        return ParseResult.Ok(effects + flushPersist())
     }
 
     fun nextWake(): Instant? =
@@ -617,8 +661,7 @@ class Engine(
                 @Suppress("UNCHECKED_CAST")
                 val h = registry.get(trig.kind) as? TriggerHandler<Any> ?: return@forEachIndexed
                 val cfg = (h.parse(trig.config, trig.configVersion) as? ParseResult.Ok)?.value ?: return@forEachIndexed
-                val cursor = cursors[rem.id to triggerKey(trig)] ?: engineNow
-                val after = maxOf(cursor, engineNow.minusMillis(1L))
+                val after = cursors[rem.id to triggerKey(trig)] ?: engineNow
                 val nextFire = h.nextFireAfter(cfg, after, ctx)
                 if (nextFire != null) {
                     events += EngineEvent(nextFire, nextFire, EventType.FIRE, rem, triggerIndex = ti)
