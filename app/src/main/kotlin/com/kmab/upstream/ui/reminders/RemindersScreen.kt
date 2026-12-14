@@ -32,14 +32,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.kmab.upstream.data.prefs.RemindersFilter
+import com.kmab.upstream.engine.model.Reminder
 import com.kmab.upstream.ui.components.FabAboveSnackbarOverlay
+import com.kmab.upstream.ui.components.QuickTemplateSheet
 import com.kmab.upstream.ui.components.ReminderIcon
 import com.kmab.upstream.ui.components.RiverBackground
 import com.kmab.upstream.ui.icons.UpstreamIcons
@@ -52,6 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RemindersScreen(
     viewModel: RemindersViewModel,
+    onPickTemplate: ((Reminder, Long?) -> Unit)? = null,
     onNewReminderClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -60,6 +65,7 @@ fun RemindersScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var templateSheetOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.snack.collect { msg ->
@@ -253,10 +259,10 @@ fun RemindersScreen(
                     fab = {
                         ExtendedFloatingActionButton(
                             onClick = {
-                                if (onNewReminderClick != null) {
-                                    onNewReminderClick()
-                                } else {
-                                    scope.launch {
+                                when {
+                                    onNewReminderClick != null -> onNewReminderClick()
+                                    onPickTemplate != null -> templateSheetOpen = true
+                                    else -> scope.launch {
                                         snackbarHostState.showSnackbar("Editor and templates arrive in M3")
                                     }
                                 }
@@ -275,5 +281,20 @@ fun RemindersScreen(
                 )
             }
         }
+    }
+
+    if (templateSheetOpen && onPickTemplate != null) {
+        QuickTemplateSheet(
+            onDismiss = { templateSheetOpen = false },
+            onSelect = { tpl, delay ->
+                templateSheetOpen = false
+                onPickTemplate(tpl, delay)
+                scope.launch {
+                    val label = if (delay != null) "${tpl.title} set for $delay min from now"
+                    else "${tpl.title} added"
+                    snackbarHostState.showSnackbar(label)
+                }
+            },
+        )
     }
 }

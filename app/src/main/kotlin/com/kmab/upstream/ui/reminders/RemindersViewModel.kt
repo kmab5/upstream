@@ -14,6 +14,8 @@ import com.kmab.upstream.engine.registry.ParseResult
 import com.kmab.upstream.engine.registry.Registry
 import com.kmab.upstream.engine.registry.TriggerHandler
 import com.kmab.upstream.engine.time.Clock
+import com.kmab.upstream.runtime.EngineRunner
+import com.kmab.upstream.runtime.WakeReason
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +62,7 @@ class RemindersViewModel(
     private val settingsStore: SettingsStore,
     private val registry: Registry,
     private val clock: Clock,
+    private val engineRunner: EngineRunner? = null,
 ) : ViewModel() {
 
     private val _snack = MutableSharedFlow<RemindersSnackMessage>(extraBufferCapacity = 4)
@@ -186,6 +189,7 @@ class RemindersViewModel(
         viewModelScope.launch {
             val prev = reminder.enabled
             reminderRepo.upsert(reminder.copy(enabled = !prev, updatedAt = clock.now()))
+            engineRunner?.runNow(WakeReason.REMINDER_CHANGED)
             _snack.tryEmit(
                 RemindersSnackMessage(
                     text = if (!prev) "${reminder.title} resumed" else "${reminder.title} paused",
@@ -200,6 +204,7 @@ class RemindersViewModel(
         viewModelScope.launch {
             val existing = reminderRepo.get(reminderId) ?: return@launch
             reminderRepo.upsert(existing.copy(enabled = enabled, updatedAt = clock.now()))
+            engineRunner?.runNow(WakeReason.REMINDER_CHANGED)
         }
     }
 }

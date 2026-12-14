@@ -118,6 +118,62 @@ object UpstreamIcons {
         "chevron_right" -> icon(name) {
             strokePath { moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f) }
         }
+        "arrow_back" -> icon(name) {
+            strokePath {
+                moveTo(19f, 12f); horizontalLineTo(5f)
+                moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
+            }
+        }
+        "verified" -> icon(name) {
+            strokePath {
+                moveTo(12f, 3f); lineTo(19f, 6f); verticalLineTo(11.5f)
+                curveTo(19f, 16f, 16f, 19.3f, 12f, 21f)
+                curveTo(8f, 19.3f, 5f, 16f, 5f, 11.5f); verticalLineTo(6f); close()
+                moveTo(9f, 12f); lineTo(11f, 14f); lineTo(15.5f, 9.5f)
+            }
+        }
+        "error" -> icon(name) {
+            strokePath {
+                moveTo(12f, 3.5f); curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+                curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f); curveTo(7.3f, 20.5f, 3.5f, 16.7f, 3.5f, 12f)
+                curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f); close()
+                moveTo(12f, 8f); verticalLineTo(12.5f)
+                moveTo(12f, 15.8f); verticalLineTo(16.2f)
+            }
+        }
+        "battery_saver" -> icon(name) {
+            strokePath {
+                moveTo(8f, 6f); horizontalLineTo(16f); verticalLineTo(20f); horizontalLineTo(8f); close()
+                moveTo(10f, 4f); horizontalLineTo(14f)
+                moveTo(12f, 10f); verticalLineTo(16f)
+                moveTo(9f, 13f); horizontalLineTo(15f)
+            }
+        }
+        "replay" -> icon(name) {
+            strokePath {
+                moveTo(12f, 6f); curveTo(15.6f, 6f, 18.5f, 8.9f, 18.5f, 12.5f)
+                curveTo(18.5f, 16.1f, 15.6f, 19f, 12f, 19f); curveTo(8.4f, 19f, 5.5f, 16.1f, 5.5f, 12.5f)
+                moveTo(12f, 3.5f); lineTo(9f, 6f); lineTo(12f, 8.5f)
+            }
+        }
+        "timer_off" -> icon(name) {
+            strokePath {
+                moveTo(12f, 5.5f); curveTo(15.6f, 5.5f, 18.5f, 8.4f, 18.5f, 12f)
+                curveTo(18.5f, 15.6f, 15.6f, 18.5f, 12f, 18.5f); curveTo(8.4f, 18.5f, 5.5f, 15.6f, 5.5f, 12f)
+                curveTo(5.5f, 8.4f, 8.4f, 5.5f, 12f, 5.5f); close()
+                moveTo(10f, 3f); horizontalLineTo(14f)
+                moveTo(5f, 5f); lineTo(19f, 19f)
+            }
+        }
+        "info" -> icon(name) {
+            strokePath {
+                moveTo(12f, 3.5f); curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+                curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f); curveTo(7.3f, 20.5f, 3.5f, 16.7f, 3.5f, 12f)
+                curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f); close()
+                moveTo(12f, 11f); verticalLineTo(16f)
+                moveTo(12f, 8f); verticalLineTo(8.3f)
+            }
+        }
         "more_vert" -> icon(name) {
             fillPath {
                 for (cy in listOf(6f, 12f, 18f)) {

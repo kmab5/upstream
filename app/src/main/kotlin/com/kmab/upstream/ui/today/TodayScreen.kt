@@ -8,6 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,16 +30,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -52,17 +56,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kmab.upstream.debug.DebugHooks
 import com.kmab.upstream.engine.model.OccurrenceStatus
+import com.kmab.upstream.engine.model.Reminder
+import com.kmab.upstream.runtime.ReliabilityStatus
 import com.kmab.upstream.ui.components.FabAboveSnackbarOverlay
 import com.kmab.upstream.ui.components.GaugeStaff
 import com.kmab.upstream.ui.components.NeedsYouCard
 import com.kmab.upstream.ui.components.NeedsYouVariant
+import com.kmab.upstream.ui.components.QuickTemplateSheet
 import com.kmab.upstream.ui.components.ReminderIcon
 import com.kmab.upstream.ui.components.RiverBackground
 import com.kmab.upstream.ui.components.StreamRow
@@ -85,6 +96,12 @@ import kotlin.math.abs
 fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenDebugClock: () -> Unit,
+    onOpenSettings: () -> Unit = {},
+    reliability: ReliabilityStatus = ReliabilityStatus(),
+    onResumeRefresh: () -> Unit = {},
+    onFixNotifications: () -> Unit = {},
+    onFixExactAlarms: () -> Unit = {},
+    onPickTemplate: ((Reminder, Long?) -> Unit)? = null,
     onNewReminderClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -94,9 +111,21 @@ fun TodayScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var downstreamOpen by remember { mutableStateOf(false) }
+    var templateSheetOpen by remember { mutableStateOf(false) }
     val settlingIds = remember { mutableStateListOf<String>() }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onResumeRefresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.snack.collect { msg ->
@@ -174,10 +203,10 @@ fun TodayScreen(
     }
 
     val triggerNewReminder: () -> Unit = {
-        if (onNewReminderClick != null) {
-            onNewReminderClick()
-        } else {
-            scope.launch {
+        when {
+            onNewReminderClick != null -> onNewReminderClick()
+            onPickTemplate != null -> templateSheetOpen = true
+            else -> scope.launch {
                 snackbarHostState.showSnackbar("Editor and templates arrive in M3")
             }
         }
@@ -205,6 +234,13 @@ fun TodayScreen(
                                 )
                             }
                         }
+                        IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = UpstreamIcons.byName("settings"),
+                                contentDescription = "Settings",
+                                tint = t.muted,
+                            )
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -224,24 +260,38 @@ fun TodayScreen(
                             .fillMaxSize()
                             .padding(innerPadding)
                             .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Nothing in the stream yet", style = UpstreamTheme.type.m3.titleLarge, color = t.text)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "Reminders you add show up here, at the time they matter.",
-                            style = UpstreamTheme.type.m3.bodyMedium,
-                            color = t.muted,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = triggerNewReminder,
-                            shape = UpstreamShape.button,
-                            colors = ButtonDefaults.buttonColors(containerColor = t.buoy, contentColor = t.onBuoy),
-                            modifier = Modifier.heightIn(min = 48.dp),
+                        if (!reliability.allEssentialReady) {
+                            DegradedReliabilityBanner(
+                                reliability = reliability,
+                                onFixNotifications = onFixNotifications,
+                                onFixExactAlarms = onFixExactAlarms,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("Start from a template", style = UpstreamTheme.type.m3.labelLarge)
+                            Text("Nothing in the stream yet", style = UpstreamTheme.type.m3.titleLarge, color = t.text)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                "Reminders you add show up here, at the time they matter.",
+                                style = UpstreamTheme.type.m3.bodyMedium,
+                                color = t.muted,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = triggerNewReminder,
+                                shape = UpstreamShape.button,
+                                colors = ButtonDefaults.buttonColors(containerColor = t.buoy, contentColor = t.onBuoy),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Start from a template", style = UpstreamTheme.type.m3.labelLarge)
+                            }
                         }
                     }
                 } else {
@@ -253,6 +303,23 @@ fun TodayScreen(
                             .nestedScroll(nestedScroll),
                         contentPadding = PaddingValues(bottom = 96.dp),
                     ) {
+                        if (!reliability.allEssentialReady) {
+                            item(key = "degraded-banner") {
+                                Box(
+                                    modifier = Modifier.padding(
+                                        horizontal = UpstreamSpace.gutter,
+                                        vertical = 6.dp,
+                                    ),
+                                ) {
+                                    DegradedReliabilityBanner(
+                                        reliability = reliability,
+                                        onFixNotifications = onFixNotifications,
+                                        onFixExactAlarms = onFixExactAlarms,
+                                    )
+                                }
+                            }
+                        }
+
                         if (state.needsYou.isEmpty()) {
                             item(key = "needs-clear") {
                                 Row(
@@ -289,19 +356,11 @@ fun TodayScreen(
                                             minutesLeft = item.minutesLeft,
                                             endsAtText = item.endsAtText,
                                             progress = item.activeProgress,
-                                            onEndEarly = {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar("Active sessions end early in M3")
-                                                }
-                                            },
+                                            onEndEarly = { viewModel.endEarly(item.occurrence.id) },
                                         )
                                         OccurrenceStatus.DEFERRED -> NeedsYouVariant.Deferred(
                                             deliverAtText = item.deliverAtText,
-                                            onSendNow = {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar("Send now arrives in M2")
-                                                }
-                                            },
+                                            onSendNow = { viewModel.sendNow(item.occurrence.id) },
                                         )
                                         else -> if (item.reminder.response?.kind == "core.measurable") {
                                             NeedsYouVariant.Measurable(
@@ -531,6 +590,76 @@ fun TodayScreen(
                         )
                     },
                 )
+            }
+        }
+    }
+
+    if (templateSheetOpen && onPickTemplate != null) {
+        QuickTemplateSheet(
+            onDismiss = { templateSheetOpen = false },
+            onSelect = { tpl, delay ->
+                templateSheetOpen = false
+                onPickTemplate(tpl, delay)
+                scope.launch {
+                    val label = if (delay != null) "${tpl.title} set for $delay min from now"
+                    else "${tpl.title} added"
+                    snackbarHostState.showSnackbar(label)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DegradedReliabilityBanner(
+    reliability: ReliabilityStatus,
+    onFixNotifications: () -> Unit,
+    onFixExactAlarms: () -> Unit,
+) {
+    val t = UpstreamTheme.tokens
+    val notifMissing = !reliability.notificationsAllowed
+    val message = if (notifMissing) {
+        "Notifications are off, so nothing will reach you."
+    } else {
+        "Reminders may arrive up to 15 min late."
+    }
+    val onFix = if (notifMissing) onFixNotifications else onFixExactAlarms
+    val bg = t.buoy.copy(alpha = if (t.isDark) 0.14f else 0.10f).compositeOver(t.surface)
+
+    Surface(
+        color = bg,
+        shape = UpstreamShape.card,
+        border = BorderStroke(1.dp, t.buoy.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = UpstreamIcons.byName("error"),
+                contentDescription = null,
+                tint = t.buoy,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = message,
+                style = UpstreamTheme.type.m3.bodyMedium,
+                color = t.text,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(
+                onClick = onFix,
+                shape = UpstreamShape.button,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = t.surface2,
+                    contentColor = t.text,
+                ),
+                border = BorderStroke(1.dp, t.line),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Fix", style = UpstreamTheme.type.m3.labelLarge)
             }
         }
     }

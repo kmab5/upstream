@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -33,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -41,16 +43,22 @@ import androidx.navigation.compose.rememberNavController
 import com.kmab.upstream.AppContainer
 import com.kmab.upstream.data.prefs.ThemeMode
 import com.kmab.upstream.debug.DebugHooks
+import com.kmab.upstream.runtime.ReliabilityInspector
+import com.kmab.upstream.runtime.WakeReason
 import com.kmab.upstream.ui.components.RiverBackground
 import com.kmab.upstream.ui.icons.UpstreamIcons
+import com.kmab.upstream.ui.onboarding.OnboardingScreen
 import com.kmab.upstream.ui.reminders.RemindersScreen
 import com.kmab.upstream.ui.reminders.RemindersViewModel
+import com.kmab.upstream.ui.settings.ReliabilityScreen
+import com.kmab.upstream.ui.settings.SettingsScreen
 import com.kmab.upstream.ui.theme.LocalReducedMotion
 import com.kmab.upstream.ui.theme.UpstreamMotion
 import com.kmab.upstream.ui.theme.UpstreamTheme
 import com.kmab.upstream.ui.today.TodayScreen
 import com.kmab.upstream.ui.today.TodayViewModel
 import com.kmab.upstream.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private data class NavDest(
@@ -73,14 +81,32 @@ fun UpstreamAppShell(
     onThemeOverride: (ThemeMode?) -> Unit,
 ) {
     val t = UpstreamTheme.tokens
+    val initialOnboarding by produceState<Boolean?>(initialValue = null, container) {
+        value = container.settingsStore.onboardingCompleted.first()
+    }
+    val completed = initialOnboarding
+    if (completed == null) {
+        RiverBackground(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
+
     val reduced = LocalReducedMotion.current
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route ?: "today"
+    val startRoute = remember(completed) { if (completed) "today" else "onboarding" }
+    val currentRoute = backStack?.destination?.route ?: startRoute
+    val showBottomBar = DESTINATIONS.any { it.route == currentRoute }
+
     val context = LocalContext.current
     val use24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val scope = rememberCoroutineScope()
     var debugSheetOpen by remember { mutableStateOf(false) }
+
+    var reliability by remember { mutableStateOf(ReliabilityInspector.inspect(context)) }
+    val themeMode by container.settingsStore.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+    val lastWake by container.settingsStore.lastWake.collectAsState(initial = null)
 
     val todayVm: TodayViewModel = viewModel(
         factory = viewModelFactory {
@@ -93,6 +119,7 @@ fun UpstreamAppShell(
                 clock = container.clock,
                 clockTick = container.clockTick,
                 use24Hour = use24Hour,
+                engineRunner = container.engineRunner,
             )
         }
     )
@@ -104,6 +131,7 @@ fun UpstreamAppShell(
                 settingsStore = container.settingsStore,
                 registry = container.registry,
                 clock = container.clock,
+                engineRunner = container.engineRunner,
             )
         }
     )
@@ -111,48 +139,50 @@ fun UpstreamAppShell(
     Scaffold(
         containerColor = t.bg,
         bottomBar = {
-            NavigationBar(
-                containerColor = t.surface,
-                tonalElevation = 0.dp,
-            ) {
-                DESTINATIONS.forEach { dest ->
-                    val selected = currentRoute == dest.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(dest.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = t.surface,
+                    tonalElevation = 0.dp,
+                ) {
+                    DESTINATIONS.forEach { dest ->
+                        val selected = currentRoute == dest.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(dest.route) {
+                                    popUpTo("today") {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = UpstreamIcons.byName(dest.icon),
-                                contentDescription = dest.label,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        },
-                        label = {
-                            Text(dest.label, style = UpstreamTheme.type.m3.labelMedium)
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = t.current,
-                            selectedTextColor = t.current,
-                            indicatorColor = t.current.copy(alpha = if (t.isDark) 0.20f else 0.14f),
-                            unselectedIconColor = t.muted,
-                            unselectedTextColor = t.muted,
-                        ),
-                    )
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = UpstreamIcons.byName(dest.icon),
+                                    contentDescription = dest.label,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            label = {
+                                Text(dest.label, style = UpstreamTheme.type.m3.labelMedium)
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = t.current,
+                                selectedTextColor = t.current,
+                                indicatorColor = t.current.copy(alpha = if (t.isDark) 0.20f else 0.14f),
+                                unselectedIconColor = t.muted,
+                                unselectedTextColor = t.muted,
+                            ),
+                        )
+                    }
                 }
             }
         },
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "today",
+            startDestination = startRoute,
             modifier = Modifier.padding(innerPadding),
             enterTransition = {
                 fadeIn(UpstreamMotion.standard(reduced)) + slideInHorizontally(UpstreamMotion.standard(reduced)) { 48 }
@@ -167,15 +197,57 @@ fun UpstreamAppShell(
                 fadeOut(UpstreamMotion.quick(reduced)) + slideOutHorizontally(UpstreamMotion.quick(reduced)) { 32 }
             },
         ) {
+            composable("onboarding") {
+                OnboardingScreen(
+                    onPickReminder = { template, delayMinutes ->
+                        scope.launch {
+                            container.createReminderFromTemplate(template, delayMinutes)
+                        }
+                    },
+                    onComplete = {
+                        scope.launch {
+                            container.settingsStore.setOnboardingCompleted(true)
+                        }
+                        navController.navigate("today") {
+                            popUpTo("onboarding") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
             composable("today") {
                 TodayScreen(
                     viewModel = todayVm,
                     onOpenDebugClock = { debugSheetOpen = true },
+                    onOpenSettings = { navController.navigate("settings") },
+                    reliability = reliability,
+                    onResumeRefresh = {
+                        reliability = ReliabilityInspector.inspect(context)
+                        scope.launch {
+                            container.engineRunner.runNow(WakeReason.APP_RESUME)
+                        }
+                    },
+                    onFixNotifications = {
+                        context.startActivity(ReliabilityInspector.notificationSettingsIntent(context))
+                    },
+                    onFixExactAlarms = {
+                        context.startActivity(ReliabilityInspector.exactAlarmSettingsIntent(context))
+                    },
+                    onPickTemplate = { template, delayMinutes ->
+                        scope.launch {
+                            container.createReminderFromTemplate(template, delayMinutes)
+                        }
+                    },
                 )
             }
             composable("reminders") {
                 RemindersScreen(
                     viewModel = remindersVm,
+                    onPickTemplate = { template, delayMinutes ->
+                        scope.launch {
+                            container.createReminderFromTemplate(template, delayMinutes)
+                        }
+                    },
                 )
             }
             composable("log") {
@@ -188,6 +260,35 @@ fun UpstreamAppShell(
                 PlaceholderScreen(
                     title = "Sources",
                     subtitle = "Coming in M5 — live gauges, API-key adapters, and Browser bridge.",
+                )
+            }
+            composable("settings") {
+                SettingsScreen(
+                    themeMode = themeMode,
+                    reliability = reliability,
+                    lastWake = lastWake,
+                    onBack = { navController.popBackStack() },
+                    onSelectTheme = { mode ->
+                        scope.launch { container.settingsStore.setThemeMode(mode) }
+                    },
+                    onOpenReliability = { navController.navigate("settings/reliability") },
+                    onReplayOnboarding = {
+                        navController.navigate("onboarding") {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable("settings/reliability") {
+                ReliabilityScreen(
+                    reliability = reliability,
+                    lastWake = lastWake,
+                    onBack = { navController.popBackStack() },
+                    onRefreshStatus = { reliability = ReliabilityInspector.inspect(context) },
+                    onRunCheckNow = {
+                        reliability = ReliabilityInspector.inspect(context)
+                        scope.launch { container.engineRunner.runNow(WakeReason.MANUAL_CHECK) }
+                    },
                 )
             }
         }
@@ -206,6 +307,9 @@ fun UpstreamAppShell(
         },
         onReset = {
             scope.launch { container.resetSeededDay() }
+        },
+        onSwitchLiveMode = { live ->
+            scope.launch { container.switchDebugClockLive(live) }
         },
     )
 }

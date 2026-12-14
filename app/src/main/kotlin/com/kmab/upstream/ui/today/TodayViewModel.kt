@@ -21,6 +21,7 @@ import com.kmab.upstream.engine.registry.ResponseHandler
 import com.kmab.upstream.engine.registry.TriggerHandler
 import com.kmab.upstream.engine.time.Clock
 import com.kmab.upstream.engine.time.LocalSchedule
+import com.kmab.upstream.runtime.EngineRunner
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -106,6 +107,7 @@ class TodayViewModel(
     private val clock: Clock,
     clockTick: StateFlow<Int>,
     private val use24Hour: Boolean = true,
+    private val engineRunner: EngineRunner? = null,
 ) : ViewModel() {
 
     private var lastUndoSnapshot: Occurrence? = null
@@ -351,15 +353,26 @@ class TodayViewModel(
     fun answer(occurrenceId: String, value: JsonElement) {
         viewModelScope.launch {
             val state = stateStore.loadEngineState()
-            val prev = state.occurrences.find { it.id == occurrenceId } ?: return@launch
-            val rem = state.reminders.find { it.id == prev.reminderId } ?: return@launch
-            val engine = Engine(registry, clock)
-            engine.load(state)
+            val rem = state.occurrences.find { it.id == occurrenceId }
+                ?.let { occ -> state.reminders.find { it.id == occ.reminderId } }
+                ?: return@launch
             val now = clock.now()
-            val res = engine.answer(occurrenceId, value, now)
+            val res = if (engineRunner != null) {
+                engineRunner.answer(occurrenceId, value, fromNotification = false)
+            } else {
+                val prev = state.occurrences.find { it.id == occurrenceId } ?: return@launch
+                val engine = Engine(registry, clock)
+                engine.load(state)
+                when (val r = engine.answer(occurrenceId, value, now)) {
+                    is ParseResult.Ok -> {
+                        stateStore.applyEffects(r.value, now)
+                        ParseResult.Ok(prev)
+                    }
+                    is ParseResult.Error -> r
+                }
+            }
             if (res is ParseResult.Ok) {
-                lastUndoSnapshot = prev
-                stateStore.applyEffects(res.value, now)
+                lastUndoSnapshot = res.value
                 val verb = formatVerb(value, rem)
                 _snack.tryEmit(TodaySnackMessage("$verb · ${formatClock(now)}", canUndo = true))
             }
@@ -368,17 +381,38 @@ class TodayViewModel(
 
     fun skip(occurrenceId: String) {
         viewModelScope.launch {
-            val state = stateStore.loadEngineState()
-            val prev = state.occurrences.find { it.id == occurrenceId } ?: return@launch
-            val engine = Engine(registry, clock)
-            engine.load(state)
             val now = clock.now()
-            val res = engine.skip(occurrenceId, now)
+            val res = if (engineRunner != null) {
+                engineRunner.skip(occurrenceId, fromNotification = false)
+            } else {
+                val state = stateStore.loadEngineState()
+                val prev = state.occurrences.find { it.id == occurrenceId } ?: return@launch
+                val engine = Engine(registry, clock)
+                engine.load(state)
+                when (val r = engine.skip(occurrenceId, now)) {
+                    is ParseResult.Ok -> {
+                        stateStore.applyEffects(r.value, now)
+                        ParseResult.Ok(prev)
+                    }
+                    is ParseResult.Error -> r
+                }
+            }
             if (res is ParseResult.Ok) {
-                lastUndoSnapshot = prev
-                stateStore.applyEffects(res.value, now)
+                lastUndoSnapshot = res.value
                 _snack.tryEmit(TodaySnackMessage("Skipped · ${formatClock(now)}", canUndo = true))
             }
+        }
+    }
+
+    fun endEarly(occurrenceId: String) {
+        viewModelScope.launch {
+            engineRunner?.endEarly(occurrenceId)
+        }
+    }
+
+    fun sendNow(occurrenceId: String) {
+        viewModelScope.launch {
+            engineRunner?.sendNow(occurrenceId)
         }
     }
 
@@ -386,7 +420,11 @@ class TodayViewModel(
         val snap = lastUndoSnapshot ?: return
         lastUndoSnapshot = null
         viewModelScope.launch {
-            occurrenceRepo.upsertAll(listOf(snap), emptyList())
+            if (engineRunner != null) {
+                engineRunner.undo(snap)
+            } else {
+                occurrenceRepo.upsertAll(listOf(snap), emptyList())
+            }
         }
     }
 
