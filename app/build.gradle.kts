@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -45,6 +46,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    if (providers.gradleProperty("upstream.abiSplits").orNull == "true") {
+        splits.abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -65,7 +75,8 @@ android {
         create("release") {
             val path = signingProp("storeFile", "UPSTREAM_KEYSTORE_FILE")
             if (!path.isNullOrBlank()) {
-                storeFile = rootProject.file(path)
+                val candidate = File(path)
+                storeFile = if (candidate.isAbsolute) candidate else rootProject.file(path)
                 storePassword = signingProp("storePassword", "UPSTREAM_KEYSTORE_PASSWORD")
                 keyAlias = signingProp("keyAlias", "UPSTREAM_KEY_ALIAS")
                 keyPassword = signingProp("keyPassword", "UPSTREAM_KEY_PASSWORD")
