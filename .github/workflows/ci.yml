@@ -85,7 +85,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         working-directory: release
         run: |
-          git fetch origin main --tags
+          git fetch --no-tags origin main
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "Tag $RELEASE_TAG is not on origin/main; skipping GitHub Release publication."
             exit 0

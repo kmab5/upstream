@@ -10,8 +10,14 @@ if str(SCRIPT_DIR) not in sys.path:
 from release_publication import release_version  # noqa: E402
 
 
-def _git(*args: str, cwd: Path | None = None) -> str:
-    return subprocess.check_output(["git", *args], cwd=cwd, text=True, encoding="utf-8").strip()
+def _git(*args: str, cwd: Path | None = None, suppress_stderr: bool = False) -> str:
+    return subprocess.check_output(
+        ["git", *args],
+        cwd=cwd,
+        stderr=subprocess.DEVNULL if suppress_stderr else None,
+        text=True,
+        encoding="utf-8",
+    ).strip()
 
 
 def previous_release_tag(tag: str, version: str, cwd: Path | None = None) -> str | None:
@@ -27,6 +33,7 @@ def previous_release_tag(tag: str, version: str, cwd: Path | None = None) -> str
             f"v{version}-*",
             tag,
             cwd=cwd,
+            suppress_stderr=True,
         )
         return prev if prev.startswith("v") else None
     except subprocess.CalledProcessError:
