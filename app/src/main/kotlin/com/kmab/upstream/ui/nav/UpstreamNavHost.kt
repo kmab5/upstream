@@ -1,10 +1,16 @@
 package com.kmab.upstream.ui.nav
 
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -97,7 +104,8 @@ fun UpstreamAppShell(
     val backStack by navController.currentBackStackEntryAsState()
     val startRoute = remember(completed) { if (completed) "today" else "onboarding" }
     val currentRoute = backStack?.destination?.route ?: startRoute
-    val showBottomBar = DESTINATIONS.any { it.route == currentRoute }
+    val tabRoutes = remember { DESTINATIONS.map { it.route }.toSet() }
+    val showBottomBar = currentRoute in tabRoutes
 
     val context = LocalContext.current
     val use24Hour = remember(context) { DateFormat.is24HourFormat(context) }
@@ -139,62 +147,102 @@ fun UpstreamAppShell(
     Scaffold(
         containerColor = t.bg,
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(
-                    containerColor = t.surface,
-                    tonalElevation = 0.dp,
-                ) {
-                    DESTINATIONS.forEach { dest ->
-                        val selected = currentRoute == dest.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(dest.route) {
-                                    popUpTo("today") {
-                                        saveState = true
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = slideInVertically(
+                    animationSpec = tween(durationMillis = if (reduced) 1 else 280, easing = FastOutSlowInEasing),
+                ) { it } + fadeIn(tween(durationMillis = if (reduced) 1 else 220)),
+                exit = slideOutVertically(
+                    animationSpec = tween(durationMillis = if (reduced) 1 else 220, easing = FastOutSlowInEasing),
+                ) { it } + fadeOut(tween(durationMillis = if (reduced) 1 else 180)),
+            ) {
+                Column {
+                    HorizontalDivider(thickness = 1.dp, color = t.line)
+                    NavigationBar(
+                        containerColor = t.surface,
+                        tonalElevation = 0.dp,
+                    ) {
+                        DESTINATIONS.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo("today") {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = UpstreamIcons.byName(dest.icon),
-                                    contentDescription = dest.label,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            },
-                            label = {
-                                Text(dest.label, style = UpstreamTheme.type.m3.labelMedium)
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = t.current,
-                                selectedTextColor = t.current,
-                                indicatorColor = t.current.copy(alpha = if (t.isDark) 0.20f else 0.14f),
-                                unselectedIconColor = t.muted,
-                                unselectedTextColor = t.muted,
-                            ),
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = UpstreamIcons.byName(dest.icon),
+                                        contentDescription = dest.label,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                label = {
+                                    Text(dest.label, style = UpstreamTheme.type.m3.labelMedium)
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = t.current,
+                                    selectedTextColor = t.current,
+                                    indicatorColor = t.current.copy(alpha = if (t.isDark) 0.20f else 0.14f),
+                                    unselectedIconColor = t.muted,
+                                    unselectedTextColor = t.muted,
+                                ),
+                            )
+                        }
                     }
                 }
             }
         },
     ) { innerPadding ->
+        val navSpec = if (reduced) tween<Float>(1) else tween(320, easing = FastOutSlowInEasing)
+        val slideSpec = if (reduced) tween<androidx.compose.ui.unit.IntOffset>(1) else tween(320, easing = FastOutSlowInEasing)
         NavHost(
             navController = navController,
             startDestination = startRoute,
             modifier = Modifier.padding(innerPadding),
             enterTransition = {
-                fadeIn(UpstreamMotion.standard(reduced)) + slideInHorizontally(UpstreamMotion.standard(reduced)) { 48 }
+                val fromTab = initialState.destination.route in tabRoutes
+                val toTab = targetState.destination.route in tabRoutes
+                if (fromTab && toTab) {
+                    fadeIn(tween(if (reduced) 1 else 240, easing = FastOutSlowInEasing)) +
+                        scaleIn(tween(if (reduced) 1 else 240, easing = FastOutSlowInEasing), initialScale = 0.985f)
+                } else {
+                    fadeIn(navSpec) + slideInHorizontally(slideSpec) { it / 5 }
+                }
             },
             exitTransition = {
-                fadeOut(UpstreamMotion.quick(reduced)) + slideOutHorizontally(UpstreamMotion.quick(reduced)) { -32 }
+                val fromTab = initialState.destination.route in tabRoutes
+                val toTab = targetState.destination.route in tabRoutes
+                if (fromTab && toTab) {
+                    fadeOut(tween(if (reduced) 1 else 180, easing = FastOutSlowInEasing))
+                } else {
+                    fadeOut(tween(if (reduced) 1 else 220, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(slideSpec) { -it / 8 }
+                }
             },
             popEnterTransition = {
-                fadeIn(UpstreamMotion.standard(reduced)) + slideInHorizontally(UpstreamMotion.standard(reduced)) { -48 }
+                val fromTab = initialState.destination.route in tabRoutes
+                val toTab = targetState.destination.route in tabRoutes
+                if (fromTab && toTab) {
+                    fadeIn(tween(if (reduced) 1 else 240, easing = FastOutSlowInEasing))
+                } else {
+                    fadeIn(navSpec) + slideInHorizontally(slideSpec) { -it / 5 }
+                }
             },
             popExitTransition = {
-                fadeOut(UpstreamMotion.quick(reduced)) + slideOutHorizontally(UpstreamMotion.quick(reduced)) { 32 }
+                val fromTab = initialState.destination.route in tabRoutes
+                val toTab = targetState.destination.route in tabRoutes
+                if (fromTab && toTab) {
+                    fadeOut(tween(if (reduced) 1 else 180, easing = FastOutSlowInEasing))
+                } else {
+                    fadeOut(tween(if (reduced) 1 else 220, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(slideSpec) { it / 5 }
+                }
             },
         ) {
             composable("onboarding") {
@@ -225,6 +273,12 @@ fun UpstreamAppShell(
                         reliability = ReliabilityInspector.inspect(context)
                         scope.launch {
                             container.engineRunner.runNow(WakeReason.APP_RESUME)
+                        }
+                    },
+                    onMinuteTick = {
+                        DebugHooks.bumpTick()
+                        scope.launch {
+                            container.engineRunner.runIfDue()
                         }
                     },
                     onFixNotifications = {
