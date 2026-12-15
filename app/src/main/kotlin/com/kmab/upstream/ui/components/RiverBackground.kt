@@ -50,7 +50,7 @@ val LocalAmbientViewport = compositionLocalOf { AmbientViewport() }
 
 object RiverBackgroundColors {
     fun ambientExtreme(tokens: UpstreamColors): Color =
-        tokens.current.copy(alpha = if (tokens.isDark) 0.16f else 0.12f).compositeOver(tokens.bg)
+        tokens.current.copy(alpha = if (tokens.isDark) 0.16f else 0.08f).compositeOver(tokens.bg)
 }
 
 fun DrawScope.drawAmbientBackground(
@@ -82,7 +82,7 @@ fun DrawScope.drawAmbientBackground(
 
     drawBloom(
         color = tokens.current,
-        alpha = if (tokens.isDark) 0.16f else 0.12f,
+        alpha = if (tokens.isDark) 0.16f else 0.08f,
         center = Offset(
             x = w * (0.53f + 0.31f * cos(state.angleA)) - localOffset.x,
             y = h * (0.38f + 0.24f * sin(state.angleA)) - localOffset.y,
@@ -91,7 +91,7 @@ fun DrawScope.drawAmbientBackground(
     )
     drawBloom(
         color = tokens.kelp,
-        alpha = if (tokens.isDark) 0.11f else 0.09f,
+        alpha = if (tokens.isDark) 0.11f else 0.06f,
         center = Offset(
             x = w * (0.49f + 0.33f * cos(state.angleB)) - localOffset.x,
             y = h * (0.66f + 0.22f * sin(state.angleB)) - localOffset.y,
@@ -100,7 +100,7 @@ fun DrawScope.drawAmbientBackground(
     )
     drawBloom(
         color = tokens.buoy,
-        alpha = if (tokens.isDark) 0.06f else 0.05f,
+        alpha = if (tokens.isDark) 0.06f else 0.03f,
         center = Offset(
             x = w * (0.50f + 0.30f * cos(state.angleC)) - localOffset.x,
             y = h * (0.50f + 0.26f * sin(state.angleC)) - localOffset.y,

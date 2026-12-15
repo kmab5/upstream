@@ -262,7 +262,11 @@ fun NeedsYouCard(
         Surface(
             color = cardBg,
             shape = UpstreamShape.card,
-            border = BorderStroke(1.dp, statusColor.copy(alpha = glowAlpha)),
+            shadowElevation = if (t.isDark) 0.dp else 2.dp,
+            border = BorderStroke(
+                1.dp,
+                statusColor.copy(alpha = if (t.isDark) glowAlpha else glowAlpha * 0.60f),
+            ),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
