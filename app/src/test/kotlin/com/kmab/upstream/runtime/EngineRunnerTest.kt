@@ -18,6 +18,7 @@ import com.kmab.upstream.engine.model.ResponseSpec
 import com.kmab.upstream.engine.model.SlotEntry
 import com.kmab.upstream.engine.registry.ParseResult
 import com.kmab.upstream.engine.registry.coreRegistry
+import com.kmab.upstream.engine.time.Clock
 import com.kmab.upstream.engine.time.FakeClock
 import com.kmab.upstream.runtime.notify.EffectNotifier
 import kotlinx.coroutines.runBlocking
@@ -69,6 +70,7 @@ private class FakeNotifier : EffectNotifier {
         alertAgain: Boolean,
         todayMeasurableTotal: Double,
         pendingCountForReminder: Int,
+        now: Instant,
     ) {
         posted += Posted(occurrence.id, alertAgain, pendingCountForReminder)
     }
@@ -265,5 +267,72 @@ class EngineRunnerTest {
         val asked = occurrenceRepo.allOccurrences().single { it.id == active.id }
         assertEquals(OccurrenceStatus.PENDING, asked.status)
         assertTrue(notifier.posted.count { it.occurrenceId == active.id } >= 2)
+    }
+
+    @Test
+    fun live_advancing_clock_fires_once_reminder_without_skipping() = runBlocking {
+        // Simulates Instant.now() advancing by +2 ms on every clock.now() read.
+        var base = start
+        val liveClock = object : Clock {
+            override fun now(): Instant {
+                base = base.plusMillis(2L)
+                return base
+            }
+            override val zone = utc
+        }
+        val liveRunner = EngineRunner(
+            stateStore = stateStore,
+            occurrenceRepo = occurrenceRepo,
+            registry = coreRegistry(),
+            clock = liveClock,
+            wakeScheduler = scheduler,
+            notifier = notifier,
+            wakeLogStore = WakeLogStore { wakeLogs += it },
+            isUserUnlocked = { true },
+            use24Hour = { true },
+        )
+
+        val fireAt = start.plus(Duration.ofMinutes(1))
+        val once = Reminder(
+            id = "r-once-live",
+            title = "Medication",
+            triggers = listOf(SlotEntry("core.once", buildJsonObject { put("at", fireAt.toEpochMilli()) })),
+            actions = listOf(SlotEntry("core.notify")),
+            response = ResponseSpec("core.yesNo", JsonObject(emptyMap())),
+            createdAt = start,
+        )
+        val eng = com.kmab.upstream.engine.Engine(coreRegistry(), liveClock)
+        eng.load(stateStore.loadEngineState(), start)
+        val upsertEffects = (eng.upsertReminder(once, start) as ParseResult.Ok).value
+        db.reminderDao().upsertAll(listOf(once.toEntity()))
+        stateStore.applyEffects(upsertEffects, start)
+        liveRunner.runNow(WakeReason.REMINDER_CHANGED)
+
+        base = fireAt
+        liveRunner.runNow(WakeReason.ALARM)
+        val occ = occurrenceRepo.allOccurrences().single { it.reminderId == "r-once-live" }
+        assertEquals(OccurrenceStatus.PENDING, occ.status)
+        assertEquals(1, notifier.posted.count { it.occurrenceId == occ.id })
+    }
+
+    @Test
+    fun early_alarm_jitter_within_grace_window_fires_due_reminder() = runBlocking {
+        val fireAt = start.plus(Duration.ofMinutes(1))
+        val once = Reminder(
+            id = "r-once-early",
+            title = "Medication",
+            triggers = listOf(SlotEntry("core.once", buildJsonObject { put("at", fireAt.toEpochMilli()) })),
+            actions = listOf(SlotEntry("core.notify")),
+            response = ResponseSpec("core.yesNo", JsonObject(emptyMap())),
+            createdAt = start,
+        )
+        db.reminderDao().upsertAll(listOf(once.toEntity()))
+        runner.runNow(WakeReason.REMINDER_CHANGED)
+
+        clock.set(fireAt.minusMillis(500L))
+        runner.runNow(WakeReason.ALARM)
+        val occ = occurrenceRepo.allOccurrences().single { it.reminderId == "r-once-early" }
+        assertEquals(OccurrenceStatus.PENDING, occ.status)
+        assertEquals(1, notifier.posted.count { it.occurrenceId == occ.id })
     }
 }

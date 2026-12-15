@@ -99,6 +99,7 @@ fun TodayScreen(
     onOpenSettings: () -> Unit = {},
     reliability: ReliabilityStatus = ReliabilityStatus(),
     onResumeRefresh: () -> Unit = {},
+    onMinuteTick: () -> Unit = {},
     onFixNotifications: () -> Unit = {},
     onFixExactAlarms: () -> Unit = {},
     onPickTemplate: ((Reminder, Long?) -> Unit)? = null,
@@ -125,6 +126,13 @@ fun TodayScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000L)
+            onMinuteTick()
+        }
     }
 
     LaunchedEffect(Unit) {

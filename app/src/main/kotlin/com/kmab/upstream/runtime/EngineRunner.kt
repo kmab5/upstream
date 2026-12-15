@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
+import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -52,29 +53,50 @@ class EngineRunner(
     private val fmt12 = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
     suspend fun runNow(reason: WakeReason): Instant? = mutex.withLock {
-        if (!isUserUnlocked()) return@withLock null
+        runLocked(reason, onlyIfDue = false)
+    }
+
+    suspend fun runIfDue(): Instant? = mutex.withLock {
+        runLocked(WakeReason.ALARM, onlyIfDue = true)
+    }
+
+    private suspend fun runLocked(reason: WakeReason, onlyIfDue: Boolean): Instant? {
+        if (!isUserUnlocked()) return null
         val state = stateStore.loadEngineState()
         val now = clock.now()
         val engine = Engine(registry, clock)
-        engine.load(state)
+        engine.load(state, now)
         val expectedBefore = engine.nextWake()
-        val effects = engine.advanceTo(now)
-        stateStore.applyEffects(effects, now)
+        val advanceTarget = if (
+            reason == WakeReason.ALARM &&
+            expectedBefore != null &&
+            expectedBefore.isAfter(now) &&
+            Duration.between(now, expectedBefore) <= ALARM_EARLY_GRACE
+        ) {
+            expectedBefore
+        } else {
+            now
+        }
+        if (onlyIfDue && (expectedBefore == null || expectedBefore.isAfter(advanceTarget))) {
+            return expectedBefore
+        }
+        val effects = engine.advanceTo(advanceTarget)
+        stateStore.applyEffects(effects, advanceTarget)
         val after = engine.state()
-        dispatchEffects(effects, after, now)
+        dispatchEffects(effects, after, advanceTarget)
         val nextWake = engine.nextWake()
         val sched = wakeScheduler.schedule(nextWake)
         wakeLogStore.recordWake(
             LastWakeInfo(
                 atEpochMs = now.toEpochMilli(),
-                expectedAtEpochMs = expectedBefore?.takeIf { !it.isAfter(now) }?.toEpochMilli(),
+                expectedAtEpochMs = expectedBefore?.takeIf { !it.isAfter(advanceTarget) }?.toEpochMilli(),
                 reason = reason.name,
                 exact = sched.exactUsed,
                 nextWakeEpochMs = sched.scheduledAt?.toEpochMilli(),
             )
         )
         onStateChanged()
-        nextWake
+        return nextWake
     }
 
     suspend fun answer(
@@ -87,9 +109,9 @@ class EngineRunner(
         val prev = state.occurrences.find { it.id == occurrenceId }
             ?: return@withLock ParseResult.Error(mapOf("occurrence" to "No such occurrence"))
         val rem = state.reminders.find { it.id == prev.reminderId }
-        val engine = Engine(registry, clock)
-        engine.load(state)
         val now = clock.now()
+        val engine = Engine(registry, clock)
+        engine.load(state, now)
         when (val res = engine.answer(occurrenceId, value, now)) {
             is ParseResult.Ok -> {
                 stateStore.applyEffects(res.value, now)
@@ -121,9 +143,9 @@ class EngineRunner(
         val prev = state.occurrences.find { it.id == occurrenceId }
             ?: return@withLock ParseResult.Error(mapOf("occurrence" to "No such occurrence"))
         val rem = state.reminders.find { it.id == prev.reminderId }
-        val engine = Engine(registry, clock)
-        engine.load(state)
         val now = clock.now()
+        val engine = Engine(registry, clock)
+        engine.load(state, now)
         when (val res = engine.skip(occurrenceId, now)) {
             is ParseResult.Ok -> {
                 stateStore.applyEffects(res.value, now)
@@ -149,8 +171,8 @@ class EngineRunner(
         if (!isUserUnlocked()) return@withLock ParseResult.Error(mapOf("boot" to "Device locked"))
         val state = stateStore.loadEngineState()
         val engine = Engine(registry, clock)
-        engine.load(state)
         val now = clock.now()
+        engine.load(state, now)
         when (val res = engine.endEarly(occurrenceId, now)) {
             is ParseResult.Ok -> {
                 stateStore.applyEffects(res.value, now)
@@ -167,8 +189,8 @@ class EngineRunner(
         if (!isUserUnlocked()) return@withLock ParseResult.Error(mapOf("boot" to "Device locked"))
         val state = stateStore.loadEngineState()
         val engine = Engine(registry, clock)
-        engine.load(state)
         val now = clock.now()
+        engine.load(state, now)
         when (val res = engine.sendNow(occurrenceId, now)) {
             is ParseResult.Ok -> {
                 stateStore.applyEffects(res.value, now)
@@ -185,8 +207,9 @@ class EngineRunner(
         if (!isUserUnlocked()) return@withLock
         occurrenceRepo.upsertAll(listOf(previous), emptyList())
         val state = stateStore.loadEngineState()
+        val now = clock.now()
         val engine = Engine(registry, clock)
-        engine.load(state)
+        engine.load(state, now)
         wakeScheduler.schedule(engine.nextWake())
         onStateChanged()
     }
@@ -217,6 +240,7 @@ class EngineRunner(
                     alertAgain = true,
                     todayMeasurableTotal = todayTotal(effect.reminder.id),
                     pendingCountForReminder = pendingCount(after.occurrences, effect.reminder.id),
+                    now = now,
                 )
                 is Effect.Update -> notifier.postOrUpdate(
                     occurrence = effect.occurrence,
@@ -225,6 +249,7 @@ class EngineRunner(
                     alertAgain = effect.alertAgain,
                     todayMeasurableTotal = todayTotal(effect.reminder.id),
                     pendingCountForReminder = pendingCount(after.occurrences, effect.reminder.id),
+                    now = now,
                 )
                 is Effect.Cancel -> {
                     val occ = occById[effect.occurrenceId]
@@ -261,5 +286,9 @@ class EngineRunner(
             return "+$numStr $unit".trim()
         }
         return "Done"
+    }
+
+    companion object {
+        private val ALARM_EARLY_GRACE: Duration = Duration.ofMillis(2_000L)
     }
 }

@@ -15,9 +15,12 @@ import kotlinx.coroutines.flow.asStateFlow
 object DebugHooks {
     const val isDebug: Boolean = false
     val clock: Clock = AndroidSystemClock()
-    val clockTick: StateFlow<Int> = MutableStateFlow(0).asStateFlow()
+    private val _clockTick = MutableStateFlow(0)
+    val clockTick: StateFlow<Int> = _clockTick.asStateFlow()
 
-    fun bumpTick() = Unit
+    fun bumpTick() {
+        _clockTick.value++
+    }
     suspend fun setSimulated(
         simulated: Boolean,
         db: UpstreamDatabase,

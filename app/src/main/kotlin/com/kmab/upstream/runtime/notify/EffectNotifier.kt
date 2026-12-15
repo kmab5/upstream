@@ -6,6 +6,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.kmab.upstream.engine.model.NotificationActionData
 import com.kmab.upstream.engine.model.Occurrence
 import com.kmab.upstream.engine.model.Reminder
+import java.time.Instant
 
 interface EffectNotifier {
     fun postOrUpdate(
@@ -15,6 +16,7 @@ interface EffectNotifier {
         alertAgain: Boolean,
         todayMeasurableTotal: Double,
         pendingCountForReminder: Int,
+        now: Instant = Instant.now(),
     )
 
     fun cancel(
@@ -44,6 +46,7 @@ class AndroidEffectNotifier(
         alertAgain: Boolean,
         todayMeasurableTotal: Double,
         pendingCountForReminder: Int,
+        now: Instant,
     ) {
         if (!manager.areNotificationsEnabled()) return
         val notif = factory.build(
@@ -52,6 +55,7 @@ class AndroidEffectNotifier(
             action = action,
             alertAgain = alertAgain,
             todayMeasurableTotal = todayMeasurableTotal,
+            now = now,
         )
         runCatching {
             manager.notify(NotificationIds.forOccurrence(occurrence.id), notif)

@@ -46,7 +46,7 @@ class Engine(
     private val dirtyOccurrences = linkedMapOf<String, Occurrence>()
     private val dirtyCursors = linkedMapOf<Pair<String, String>, TriggerCursor>()
 
-    fun load(state: EngineState) {
+    fun load(state: EngineState, now: Instant = clock.now()) {
         reminders.clear()
         cursors.clear()
         occurrences.clear()
@@ -56,7 +56,7 @@ class Engine(
         dirtyOccurrences.clear()
         dirtyCursors.clear()
 
-        engineNow = clock.now()
+        engineNow = now
         state.sources.forEach { sources[it.id] = it }
         state.readings.forEach { readings[it.sourceId to it.signal] = it }
         occurrences += state.occurrences

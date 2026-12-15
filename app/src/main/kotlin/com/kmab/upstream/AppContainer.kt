@@ -118,7 +118,7 @@ class AppContainer(context: Context) {
         )
 
         val engine = Engine(registry, clock)
-        engine.load(stateStore.loadEngineState())
+        engine.load(stateStore.loadEngineState(), now)
         return when (val res = engine.upsertReminder(reminder, now)) {
             is ParseResult.Ok -> {
                 reminderRepo.upsert(reminder)

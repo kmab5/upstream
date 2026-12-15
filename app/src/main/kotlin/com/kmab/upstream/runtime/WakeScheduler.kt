@@ -42,7 +42,8 @@ class AndroidWakeScheduler(
         if (at == null) {
             return WakeScheduleResult(null, exactUsed = canScheduleExact())
         }
-        val triggerMs = at.toEpochMilli()
+        val sysNow = System.currentTimeMillis()
+        val triggerMs = if (at.toEpochMilli() < sysNow) sysNow + 1_000L else at.toEpochMilli()
         val exact = canScheduleExact()
         if (exact) {
             runCatching {
